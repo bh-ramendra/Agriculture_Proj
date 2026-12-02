@@ -1,0 +1,14 @@
+{
+  "note": "Paper restricted metric via crop-masked logits at eval time. Not crop-gated training.",
+  "n": 236,
+  "full27_accuracy": 0.4872881355932203,
+  "restricted_within_true_crop_accuracy": 0.5889830508474576,
+  "retention_rho": 0.8432203389830508,
+  "A_restr_given_retention": 0.5778894472361809,
+  "apple": {
+    "n": 29,
+    "full27_acc": 0.5172413793103449,
+    "restricted3_acc": 0.6206896551724138,
+    "retention": 0.7586206896551724
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "n_pv_total": 36866,
+  "n_train": 29494,
+  "n_val": 3686,
+  "n_pv_test": 3686,
+  "n_plantdoc_test": 236,
+  "paper_plantdoc_test_reported": 236
+}

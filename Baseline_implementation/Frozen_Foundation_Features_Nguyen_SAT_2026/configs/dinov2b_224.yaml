@@ -1,0 +1,24 @@
+experiment: frozen_dinov2b_linear_224
+seed: 42
+backbone: dinov2_vitb14
+image_size: 224
+feature_batch_size: 4
+num_workers: 4
+logistic_C: 1.0
+logistic_max_iter: 3000
+class_map: dataset/metadata/joint_27_class_map.json
+split_dir: dataset/splits
+plantvillage_color: dataset/raw/PlantVillage-Dataset/raw/color
+plantdoc_root: dataset/raw/PlantDoc-Dataset
+dinov2_weights: dataset/processed/models/dinov2_vitb14_pretrain.pth
+feature_dir: dataset/processed/features
+output_dir: results
+checkpoint_dir: checkpoints
+paper_reported:
+  resolution: 224
+  accuracy: 0.483
+  macro_f1: 0.455
+notes: >
+  Exact paper headline probe: frozen DINOv2 ViT-B/14 CLS + sklearn LogisticRegression
+  (C=1.0, lbfgs, max_iter=3000). No crop-gated head exists in Nguyen et al. 2026;
+  that mechanism is NOT part of this reproduction.

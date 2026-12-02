@@ -1,0 +1,22 @@
+experiment: frozen_dinov2b_linear_518
+seed: 42
+backbone: dinov2_vitb14
+image_size: 518
+feature_batch_size: 1
+num_workers: 2
+logistic_C: 1.0
+logistic_max_iter: 3000
+class_map: dataset/metadata/joint_27_class_map.json
+split_dir: dataset/splits
+plantvillage_color: dataset/raw/PlantVillage-Dataset/raw/color
+plantdoc_root: dataset/raw/PlantDoc-Dataset
+dinov2_weights: dataset/processed/models/dinov2_vitb14_pretrain.pth
+feature_dir: dataset/processed/features
+output_dir: results
+checkpoint_dir: checkpoints
+paper_reported:
+  resolution: 518
+  accuracy: 0.511
+  macro_f1: 0.495
+notes: >
+  Paper headline at native DINOv2 resolution 518: 51.1% acc / 49.5 macro-F1 (3-seed mean).

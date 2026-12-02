@@ -1,0 +1,1180 @@
+                                                     Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+                                                                    Contents lists available at ScienceDirect
+
+
+                                        Engineering Applications of Artificial Intelligence
+                                                         journal homepage: www.elsevier.com/locate/engappai
+
+
+Research paper
+
+Domain generalization plant leaf disease recognition: Toward from
+laboratory to field
+Kun Zhan a , Yingqiong Peng b,d , Muxin Liao c                               ,∗,   Yinglong Wang c
+a
+  Archives of Jiangxi Agricultural University, Jiangxi Agricultural University, Lushan South Avenue, Nanchang, 330045, Jiangxi Province, China
+b
+  Colleges and Universities of Jiangxi Province for Key Laboratory of Information Technology in Agriculture, Jiangxi Agricultural University, Lushan South
+Avenue, Nanchang, 330045, Jiangxi Province, China
+c
+  School of Computer Science and Engineering, Jiangxi Agricultural University, Lushan South Avenue, Nanchang, 330045, Jiangxi Province, China
+d
+  School of Software, Jiangxi Agricultural University, Lushan South Avenue, Nanchang, 330045, Jiangxi Province, China
+
+
+
+ARTICLE                INFO                                ABSTRACT
+
+Keywords:                                                  Existing plant leaf disease recognition methods have achieved remarkable progress based on the independent
+Plant leaf disease recognition                             and identically distributed assumption. However, two challenges remain in plant leaf disease recognition. First,
+Domain generalization                                      the distribution between the training data and the real-world scene differs due to the diversity of illumination,
+Distribution shift
+                                                           style, and background, which results in models that do not generalize well to unseen domains. Second, plant
+Style-sensitive distillation
+                                                           leaf disease recognition lacks unified and public benchmarks to evaluate the generalization ability of models
+Prototypical logits
+                                                           in unseen domains. Although a few methods apply the model trained on the laboratory datasets to the field
+                                                           data, the field data are always private. Based on these challenges, first, multiple benchmarks are proposed for
+                                                           domain generalization plant leaf disease recognition, where the public datasets collected in the laboratory are
+                                                           set to the source domain, and the public datasets collected in the field are set to the unseen domain. Second,
+                                                           these benchmarks are evaluated on different models, including convolutional neural networks, Transformer-
+                                                           based models, and self-supervised vision foundation models, as baselines. Finally, we propose a novel approach
+                                                           for domain generalization plant leaf disease recognition, which mainly contains a style-sensitive distillation
+                                                           module and a logit-prototype matching strategy. The former aims to eliminate domain-specific information
+                                                           about features extracted by the encoder. The latter aims to learn domain-invariant prototypical logits of plant
+                                                           leaf diseases to avoid the disturbance of domain-specific information, such as irrelevant background, styles,
+                                                           etc. Extensive experiments demonstrate that the proposed approach achieves superior performance to the
+                                                           baseline on multiple benchmarks. The benchmarks and related code are released at the GitHub repository:
+                                                           https://github.com/seabearlmx/DG-PLDR.
+
+
+
+1. Introduction                                                                                  the field is time-consuming and labor-intensive, many PLDR datasets
+                                                                                                 are built in the laboratory (Hughes et al., 2015).
+   Agricultural production is heavily influenced by an increased num-                                Benefiting from these datasets, many PLDR methods (Li et al., 2020;
+ber of plant leaf diseases (Fan et al., 2022). Thus, advanced plant leaf                         Chen et al., 2020) based on CNNs have been proposed, achieving re-
+disease recognition (PLDR) is key to the agricultural industry (Thakur                           markable progress recently. These methods mainly focus on improving
+et al., 2022). Early traditional PLDR methods rely on feature engi-                              the performance of PLDR datasets collected in the laboratory, which
+neering to extract features by expert plant pathologists using manual                            means there is still a gap away from applying these methods in real-
+scouting, which may lead to delayed crop disease analysis (Bock et al.,                          world scenes (e.g., in the field) since the background in the field
+2010; Ahmad et al., 2023). With the rapid development of deep learn-                             is dynamic and complex, rather than the simple background in the
+ing, convolutional neural networks (CNNs) (Krizhevsky et al., 2012;
+                                                                                                 laboratory. After that, a few PLDR datasets (Singh et al., 2020; Liu
+Simonyan and Zisserman, 2014; He et al., 2016) can extract features
+                                                                                                 et al., 2021b) are built in the field. Based on these datasets, some meth-
+automatically, which is friendly to farmers to use PLDR technology
+                                                                                                 ods (Cap et al., 2022; Chen et al., 2021) are proposed to address the
+without requiring specialized knowledge of plant pathology. However,
+                                                                                                 PLDR in the field, which prompts PLDR technology to the real-world
+the training of CNNs needs large-scale datasets, which helps build the
+                                                                                                 scenes.
+PLDR datasets. Since the collection and annotation of PLDR datasets in
+
+
+    ∗ Corresponding author.
+      E-mail address: seabearlmx@gmail.com (M. Liao).
+
+https://doi.org/10.1016/j.engappai.2025.111168
+Received 23 November 2024; Received in revised form 26 April 2025; Accepted 12 May 2025
+Available online 30 May 2025
+0952-1976/© 2025 Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+K. Zhan et al.                                                                                                      Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+
+
+Fig. 1. Examples of the plant leaf disease images collected from the laboratory and the field are shown in the first and second rows, respectively, which reveal the large difference
+in the backgrounds.
+
+
+     Although these methods achieve superior performance in the field                         in the laboratory are set to the source domain, and the datasets col-
+datasets, these methods rely on the assumption that the training                              lected in the field are set to the unseen domain. Fig. 1 shows some
+(source) data and testing (target) data are followed by an independent                        examples collected from the laboratory and field that have significant
+and identical distribution (i.i.d.) that is the training data and testing                     distribution shifts. Second, these benchmarks are evaluated on different
+data are from the same distribution. However, since the scenes in the                         models, including convolutional neural networks, Transformer-based
+field are diverse and dynamic, the illumination, style, and background                        models, and self-supervised vision foundation models, as baselines for
+of the collected images are diverse (Wu, 2023). Thus, the distribution                        comparisons. Moreover, to further improve the generalization ability
+between the training data and the testing data is inconsistent, which is                      of the PLDR model in unseen domains, a style-sensitive distillation and
+called the distribution shift problem in computer vision. In particular,                      prototype-based matching (SDPM) approach is proposed for DG-PLDR.
+this problem is also stated by a survey proposed by Sharma et al.                             The proposed SDPM approach contains a style-sensitive distillation
+(2022), that is, the performance of the models in one field varies in the                     (SSD) module, a logit-prototype memory bank (LPMB), and a logit-
+other, failing to repeat the same performance due to uncertain factors,                       prototype matching strategy (LPMS). The SSD module aims to learn
+such as soil quality, rainfall, and weather. To address this problem,                         style-insensitive contextual relations to eliminate domain-specific in-
+unsupervised domain adaptation PLDR (UDA-PLDR) is proposed to                                 formation about features extracted by the encoder. The LPMB aims
+improve the generalization ability of models on the target domain. The                        to preserve the prototypical logits in an external memory bank, and
+UDA (Liao et al., 2024c,b, 2022) aims to transfer the knowledge of the                        the LPMS seeks to match the original logits to the prototypical logits.
+source domain to the target domain, where the training data and testing                       The LPMB and LPMS cooperate to learn domain-invariant prototypical
+data are termed the source domain and the target domain. Thus, many                           logits of plant leaf diseases for training a generalizable classifier, avoid-
+UDA-PLDR methods (Zhao et al., 2023; Chen et al., 2023) are proposed                          ing the disturbance of domain-specific information, such as irrelevant
+to transfer the knowledge learned from the laboratory data to the field                       background, styles, etc. In particular, the proposed approach can be
+data.                                                                                         plug-and-play in other models. Extensive experiments demonstrate that
+     Although UDA-PLDR methods have achieved commendable success                              our approach achieves superior performance over the baselines on
+in distribution shifts, these methods require the target domain data dur-                     DG-PLDR benchmarks. In addition, some methods, such as ClGan-
+ing training, which is often impractical for real-world applications since                    Net (Sharma et al., 2024a) and WeedGan (Sharma et al., 2023c),
+it is not practical or even possible to collect data for all scenarios. Thus,                 generate synthetic images by using Generative Adversarial Networks
+when the model faces an unseen scene, termed the unseen domain,                               (GANs) (Goodfellow et al., 2020) to expand the sample space of the
+UDA-PLDR requires retraining or fine-tuning the model for the unseen                          training data for improving the generalization ability of models, while
+domain, which reveals the first challenge in PLDR, that is, existing                          these methods still test models on the same distribution of training
+methods fail to generalize unwell on out-of-distribution datasets (un-                        data, which is differ to this study, that is, the model is evaluated on
+seen domains) (Li et al., 2023a). To further improve the generalization                       the data with different distribution in this study. The contributions are
+ability of models in unseen domains, domain generalization (DG) (Liao                         summarized as follows:
+et al., 2023b,a) is proposed, which is a more challenging setting.
+     DG aims to learn a model trained on single or multiple source do-                          1. The unified and public domain generalization plant leaf dis-
+mains that can generalize well to unseen domains (Liao et al., 2024a).                             ease recognition (DG-PLDR) benchmarks are proposed, which
+In particular, unlike UDA, the unseen domain cannot be accessed in                                 offer a solution for plant leaf disease recognition to evaluate the
+DG during the training stage. Although some PLDR methods (Li et al.,                               generalization ability of models in unseen domains.
+2023a; Wang et al., 2024a) study the training of models from the labo-                          2. The baselines of DG-PLDR are established by providing an analy-
+ratory data to the field data under the UDA or DG setting, the field data                          sis of several mainstream models, including convolutional neural
+(the target domain) is always private. It reveals the second challenge                             networks, Transformer-based models, and self-supervised vision
+in PLDR, that is, the PLDR lacks unified and public benchmarks to                                  foundation models. These evaluation results provide a fair com-
+evaluate the generalization ability of models in unseen domains, which                             parison for subsequent studies by researchers on the DG-PLDR.
+hinders applying PLDR technology to real-world scenes.                                          3. A novel style-sensitive distillation and prototype-based matching
+     To address these two challenges, first, this work proposes multiple                           approach is proposed for DG-PLDR to eliminate domain-specific
+benchmarks for domain generalization PLDR (DG-PLDR), including                                     information about features extracted by the encoder and learn
+multi-category plants, apple, citrus, rice, tomato, and wheat leaf disease                         domain-invariant prototypical logits of plant leaf diseases simul-
+recognition benchmarks. The datasets used in these benchmarks are                                  taneously, which can further improve the generalization ability
+collated from different public datasets, where the datasets collected                              of the PLDR model in unseen domains.
+
+                                                                                          2
+K. Zhan et al.                                                                                      Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+   4. Extensive experiments demonstrate that the proposed approach                  Although these methods have achieved remarkable progress re-
+      achieves superior performance to the baselines on multiple bench-         cently, they mainly focus on improving the performance of PLDR
+      marks. Moreover, the proposed approach can be plug-and-play in            datasets collected in the laboratory, which means there is still a gap
+      other models to achieve better performance.                               away from applying these methods in real-world scenes (e.g., in the
+                                                                                field) since the background in the field is dynamic and complex rather
+The rest of this paper is organized as follows. In Section 2, related           than the simple background in the laboratory.
+works, including plant leaf disease recognition in the laboratory, plant
+leaf disease recognition in the field, and unsupervised domain adap-
+                                                                                2.2. Plant leaf disease recognition in the field
+tation and domain generalization plant leaf disease recognition, are
+reviewed. In Section 3, datasets and benchmarks are introduced in
+                                                                                    To improve the performance of PLDR methods in the field, a few
+detail. In Section 4, the unified framework, the style-sensitive distil-
+                                                                                public PLDR datasets (Singh et al., 2020) and some private PLDR
+lation module, the prototype memory bank, the prototype matching
+                                                                                datasets (Liu et al., 2021b) in the field are built. Subsequently, many
+strategy, and the total training loss are presented. In Section 5, the
+                                                                                methods (Picon et al., 2019a; Cap et al., 2022; Chen et al., 2021)
+experimental settings, quantitative experiments, ablation experiments,
+                                                                                have been proposed to address the PLDR in the field, which prompts
+and hyper-parameter experiments are introduced and analyzed accord-
+                                                                                PLDR technology to the real-world scenes. These methods can be
+ingly. Finally, some concluding remarks and future works are offered
+                                                                                divided into two categories, including representation learning and data
+in Section 6.
+                                                                                augmentation.
+                                                                                    Representation learning. Since the background of plant leaf dis-
+2. Related work
+                                                                                ease images is complex in the field, a single deep learning model hard
+                                                                                to extract the features of key lesion regions. Thus, Ferentinos (2018)
+    In this section, we briefly summarize the plant leaf disease recogni-
+                                                                                propose to use several deep learning models for building an integrated
+tion methods in the laboratory and field. Then, unsupervised domain
+adaptation and domain generalization plant leaf disease recognition             plant disease identification system that can be used in real cultivation
+methods are discussed.                                                          conditions. Different from using ensemble-based deep learning models,
+                                                                                some methods (Pal and Kumar, 2023; Wu et al., 2024) focus on learning
+2.1. Plant leaf disease recognition in the laboratory                           contour, appearance, and geometry representations of lesion regions.
+                                                                                For example, Pal and Kumar (2023) propose the inception-visual geom-
+    In the past several years, some researchers have tried to diagnose          etry group network. Wu et al. (2024) composite a descriptor combining
+diseases using traditional machine learning models (Sahu and Pandey,            contour and appearance features. However, these methods ignore the
+2023) from various plant leaves based on the datasets collected in              contextual relations between the regions of plant leaf diseases. To
+the laboratory. With the rapid development of convolutional neural              capture these contextual relations, many methods (Picon et al., 2019b;
+networks (CNNs), many end-to-end frameworks (Kaur et al., 2022;                 Bao et al., 2021; Cai et al., 2023; Nawaz et al., 2024; Zhang et al., 2024)
+Habaragamuwa et al., 2024) have been proposed for PLDR. For exam-               propose to use attention modules, including channel attention module
+ple, Mishra et al. (2023) claim that deep CNNs have shown remarkable            and spatial attention module. For example, Nawaz et al. (2024) propose
+performance in plant disease recognition. However, CNN-based models             to integrate the spatial-channel attention module into the ResNet-
+struggle to directly extract the discriminative representations from            50 (He et al., 2016) backbone for coffee leaf disease recognition. In
+tiny lesions of plant leaves, which may result in suboptimal accuracy.          particular, different from using attention modules in the spatial domain,
+Thus, recent PLDR methods based on CNNs aim to learn representative             Zhang et al. (2024) propose a frequency-domain attention network
+features of key lesions in plant leaf images. For example, Sharma et al.        to focus and extract characteristic information by using the wavelet
+(2023a) propose to embed a convolutional block attention module                 transform for citrus leaf disease recognition. Although these methods
+(CBAM) into CNNs to capture channel and spatial representation for en-          capture richer contextual relations to achieve better performance, the
+hancing the extraction of tiny lesion representations from citrus leaves.       models used in these methods have large parameters. Thus, some
+Similarly, Zhao et al. (2022a) use the CBAM in the Inception (Szegedy           methods (Chen et al., 2021; Wang et al., 2024b) are proposed to
+et al., 2016) network for leaf disease recognition of corn, potato, and         use lightweight CNNs, e.g., MobileNetV2 (Sandler et al., 2018) and
+tomato. Based on the CBAM, Sunil et al. (2023) propose a multilevel             EfficientNetV2-S (Tan and Le, 2021), to reduce the parameters during
+feature fusion network to fuse the features from the CBAM and pixel at-         the training stage. For example, based on the MobileNetV2 (Sandler
+tention modules to learn richer representations for tomato leaf disease         et al., 2018), Chen et al. (2021) propose a location-wise soft attention
+recognition. Different from these attention-based methods, Alqahtani            mechanism to learn minor lesion features for PLDR. Based on the
+et al. (2023) propose to use the RefineDet (Zhang et al., 2018) to locate       EfficientNetV2-S (Tan and Le, 2021) and Wang et al. (2024b) propose
+the position of the lesion regions and then use the ResNet-50 model             a deep evidence fusion framework that combines multi-saliency map
+to extract discriminative representations from tiny lesions for PLDR.           generated by Hue Saturation Value (HSV) color space and a belief
+Although these methods achieve remarkable performance in PLDR, the              Cauchy–Schwarz divergence for apple leaf disease recognition. Differ-
+large parameters of the deep learning models and the hybrid framework           ent from the above methods aiming to learn richer representations by
+are not suitable for real-world applications.                                   embedding attention modules into CNNs, since the Vision Transformer
+    To reduce the parameters of models, some researches propose to              (ViT) (Dosovitskiy, 2020) consists of self-attention modules that can
+use lightweight deep learning models for PLDR. For example, Gonzalez-           capture global dependency relations, achieving remarkable progress in
+Huitron et al. (2021) propose to use MobileNetV2 (Sandler et al., 2018)         image classification, many ViT-based methods (Zhou et al., 2023; Pacal,
+for building a lightweight PLDR framework, which is applied in the              2024) have been proposed for plant leaf disease recognition. However,
+Raspberry Pi 4 microcomputer. Different to directly use lightweight             the local information of lesion regions is ignored. Thus, Chang et al.
+models, Kamal et al. (2019), Wang et al. (2021), Li et al. (2023b),             (2024) propose an edge-feature guidance module based on the Vision
+and Sharma et al. (2023b) consistently used the depthwise separable             Transformer (Dosovitskiy, 2020) model to enhance insufficient local
+convolutional blocks to reduce the number of parameters of the model            information for PLDR. Furthermore, Sharma et al. (2024b) combine the
+during the training stage. In particular, DLMC-Net proposed by Sharma           advantages of CNN and ViT models, proposing a novel robust model
+et al. (2023b) and DS-MobileNet proposed by Kamal et al. (2019)                 termed SoyaTrans, which is designed by pairing CNNs with the Swin
+reduce 22 and 29 times of parameter size compared to the VGG-19 and             Transformer (Liu et al., 2021a) to mine global and local information
+VGG-16 (Simonyan and Zisserman, 2014) models, respectively.                     for soybean leaf disease recognition.
+
+                                                                            3
+K. Zhan et al.                                                                                         Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+    Data augmentation. Since large-scale plant leaf disease datasets                multi-representation sub-domain adaptation network with uncertainty
+are hard to collect from the field, some methods (Nazki et al., 2020;               regularization to align the category-level feature distribution using
+Cap et al., 2020; Singh et al., 2024; Sharma et al., 2024a) have been               local maximum mean discrepancy. Similarly, Cui et al. (2023) pro-
+proposed to generate synthetic images with different backgrounds and                pose using the prototypical network to learn class prototypes, which
+diseases for training models. For example, Nazki et al. (2020) propose              are cross-domain invariant, from attention features for improving the
+to use Generative Adversarial Networks (GANs) (Goodfellow et al.,                   generalization ability of the model in the target domain.
+2020) with an unsupervised image translation strategy to generate                       Output-level distribution alignment. Zhao et al. (2023) propose
+nine disease classes for alleviating the data imbalance problem, since              to align the distribution of outputs generated from two augmented
+collecting all disease classes for tomato is difficult. Similarly, Cap et al.       images by using a predictor, which can enhance the robustness of the
+(2020) propose an image-to-image translation system with its attention              predictor in the condition of distribution change, where two augmented
+mechanism, termed LeafGAN, to generate diverse diseased images by                   images are obtained from the source domain images.
+transferring healthy images for cucumber disease recognition. Singh                     Although these methods alleviate the distribution shift between the
+et al. (2024) propose to use generative adversarial nets (GANs) (Good-              source and target domains, the performance of these methods still
+fellow et al., 2020) to generate augmented plant leaf disease images                decreases in out-of-distribution data since these methods need to be
+for PLDR, termed LeafyGAN, which consists of a segmentation model                   re-trained for adaptation to new out-of-distribution data.
+and a disease translation model, where the segmentation model aims to                   To further improve the generalization ability of models in out-of-
+separate foreground leaf images from the background and the disease                 distribution data, domain generalization PLDR (DG-PLDR) is proposed.
+translation model aims to render synthetic disease patterns for the                 Since DG-PLDR is still in its infancy, the related research is less than
+extracted leaf regions. Different from the above methods, considering               UDA-PLDR and supervised learning-based PLDR. Li et al. (2023a) pro-
+the instability in the training of GANs, Sharma et al. (2024a) pro-                 pose a multiple low-frequency attention network that weights features
+pose a Crop Leaf GAN with a dynamic correction factor guided loss                   by multiple low-frequency components obtained by the discrete cosine
+function that is beneficial for stabilizing training. Moreover, Sharma              transform, reducing the influence of high-frequency variation caused by
+et al. (2024a) skillfully embed the generator and discriminator into an             distribution discrepancies. Chai et al. (2024) propose a guided learning
+encoder–decoder network to avoid the training instability.                          mechanism to learn the concept representations of plants and diseases,
+    Although these methods achieve superior performance in the field                which are domain-invariant, for unseen plant leaf disease recognition in
+datasets, these methods rely on the independent and identical distri-               the field. From the above discussion of UDA-PLDR and DG-PLDR meth-
+bution (i.i.d.) assumption that the training (source) data and testing              ods, the phenomenon can be observed that the research of UDA-PLDR
+(target) data are from the same dataset. However, the distribution                  and DG-PLDR methods is in their infancy, which hinders applying PLDR
+between the source domain and the target domain is inconsistent,                    technology to real-world scenes. One reason caused this phenomenon
+called the distribution shift problem, which leads to a decrease in                 is that the PLDR lacks unified and public benchmarks to evaluate the
+performance when models face out-of-distribution data.                              generalization ability of models in unseen domains. Thus, this work
+                                                                                    proposes multiple benchmarks for domain generalization PLDR (DG-
+2.3. Unsupervised domain adaptation and domain generalization for plant             PLDR), including multi-category plants, apple, citrus, rice, tomato, and
+leaf disease recognition                                                            wheat leaf disease recognition benchmarks, to prompt the research of
+                                                                                    the generalization ability of PLDR models in out-of-distribution data,
+    To address the distribution shift problem, unsupervised domain                  boosting the development of PLDR toward real-world applications (see
+adaptation PLDR (UDA-PLDR) is proposed to improve the generaliza-                   Table 1).
+tion ability of models on the target domain. UDA-PLDR methods can be
+divided into three categories, including input-level (Cho et al., 2023;             3. Benchmarks, datasets, evaluations, and analysis
+Wang et al., 2024a), feature-level (Wu, 2023; Chen et al., 2023; Wu
+et al., 2023; Cui et al., 2023), and output-level (Zhao et al., 2023)                   In this section, we first introduce the proposed benchmarks and then
+distribution alignment strategies.                                                  introduce the related datasets, evaluations, and experimental analysis,
+    Input-level distribution alignment. Cho et al. (2023) propose a                 respectively.
+CycleGAN-based (Zhu et al., 2017) method that uses pixel-level cycle
+loss to align pixel-level distribution between the source and target do-            3.1. Benchmarks
+main in a raw pixel space. However, using GANs to generate new styles
+for the source domain relies on the quality of the style and content                    We propose multiple benchmarks for domain generalization plant
+images, and the generation of the style image is uncontrollable, which              leaf disease recognition (DG-PLDR), including multi-category plants,
+may corrupt the semantic information of the content image. Consid-                  apple, citrus, rice, tomato, and wheat leaf disease recognition bench-
+ering that low-level spectra can change significantly without affecting             marks, which are abbreviated by ‘‘DG-Plant’’, ‘‘DG-Apple’’, ‘‘DG-Citrus’’,
+high-level semantic perception (Yang and Soatto, 2020), Wang et al.                 ‘‘DG-Rice’’, ‘‘DG-Tomato’’, and ‘‘DG-Wheat’’. For each benchmark, the
+(2024a) propose a Fourier domain adaptation method that swaps the                   data are divided into the source domain and the target domain, where
+low-frequency spectrum of the source domain and the target domain                   the source domain data is collected from the laboratory and the target
+to reduce the distribution shift between the two domains for domain                 domain data is collected from the field. All datasets are described in
+adaptation grape leaf disease recognition.                                          Table 1. In the following subsection, we will introduce how to clean
+    Feature-level distribution alignment. Wu (2023) uses a discrim-                 these datasets.
+inator as domain classification to identify which domains the input
+features come from by the adversarial training for aligning the global              3.2. Datasets
+feature distribution between the source and target domains in tea leaf
+disease recognition. Considering that aligning global feature distribu-                 DG-Plant. The source domain data is mainly obtained from the
+tion may lead to the negative transfer problem (Luo et al., 2019), Chen             Plant Village (Hughes et al., 2015) dataset, where each image, which
+et al. (2023) propose to use the attention mechanism to learn features              is captured in the laboratory, has a simple background. The source
+closely related to rice diseases and then only align these key features             domain data contains 37,404 images with 27 plant leaf disease cate-
+by the adversarial training to reduce distribution discrepancies between            gories, where the training and testing data are divided by 6:4, which
+the source and target domains. Unlike the above methods using ad-                   contains 22,444 and 14,960 images, respectively. The target domain
+versarial training, which may be unstable, Wu et al. (2023) propose a               data is mainly obtained from the PlantDoc (Singh et al., 2020) dataset.
+
+                                                                                4
+K. Zhan et al.                                                                                                   Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+Table 1
+The description of datasets from six benchmarks, where the training and testing data are divided by 6:4. The source domain data is captured in the laboratory, which has a simple
+background. The target domain data is captured in the field with diverse, complex, and real-world backgrounds.
+ Benchmarks            Categories                                                   Domains            Numbers                                           Data source
+                                                                                                       Training data           Testing data
+                       Apple healthy, Apple rust, Apple scab,
+                                                                                                                                                         PlantVillage (Hughes
+                       Blueberry healthy, Cherry healthy,
+                                                                                                                                                         et al., 2015),
+                       Corn gray leaf spot, Corn leaf blight,
+                                                                                    Source             22,444                  14,960
+                       Corn rust, Grape black rot,
+                                                                                                                                                         PlantDoc (Singh et al.,
+                       Grape healthy, Peach healthy,
+                                                                                                                                                         2020),
+                       Pepper healthy, Pepper spot,
+ DG-Plant              Potato early blight, Potato late blight,
+                       Raspberry healthy, Soybean healthy,                                                                                               AIChallenger,
+                       Squash powdery mildew, Strawberry healthy,
+                       Tomato bacterial spot, Tomato early blight,
+                                                                                    Target             6492                    4305
+                       Tomato healthy, Tomato late blight,                                                                                               FGVC8 Plant Pathology
+                       Tomato mold, Tomato mosaic virus,
+                       Tomato septoria spot, Tomato yellow virus
+                       Alternaria spot, Brown spot,                                 Source             2688                    1784                      aistudio,
+ DG-Apple
+                       Frogeye spot, Gray spot,                                                                                                          Kaggle,
+                       Healthy, Mosaic, Rust, Scab                                  Target             6030                    4012                      GitHub
+                       Greening,                                                    Source             6133                    4087
+ DG-Citrus                                                                                                                                               Kaggle
+                       Healthy                                                      Target             227                     150
+                       Blast, BrownSpot                                             Source             2430                    1617                      Kaggle,
+ DG-Rice
+                       Healthy                                                      Target             2362                    1572                      Sethy et al. (2020)
+                       Bacterial spot, Early blight, Healthy,                       Source             14,578                  9698
+ DG-Tomato
+                       Late blight, Mold, Mosaic virus,                                                                                                  Kaggle
+                       Powdery mildew, Septoria spot, Yellow virus                  Target             2673                    1784
+                       Healthy                                                      Source             653                     433                       Goyal et al. (2021),
+ DG-Wheat
+                       Rust                                                         Target             1792                    1194                      Mendeley
+
+
+
+Different from the source domain data, the images of the target domain                       image selection of the source and target domains and the division of the
+have diverse, complex, and real-world backgrounds that are captured                          training and testing data are the same as other benchmarks. For the
+in the field. The target domain data contains 10,797 images with 27                          source domain, the training and testing data contain 2430 and 1617
+plant leaf disease categories, where the training and testing data are                       images, respectively. For the target domain, the training and testing
+divided by 6:4, which contains 6492 and 4305 images, respectively.                           data contain 2362 and 1572 images, respectively.
+    DG-Apple. The data of the ‘‘DG-Apple’’ benchmark is mainly ob-                               DG-Tomato. The data of the ‘‘DG-Tomato’’ benchmark is mainly
+tained from the open-source platform, including the aistudio,1 of Baidu                      obtained from the open-source platform Kaggle1011 . The image selection
+Inc., Kaggle.2 and GitHub3 The images from these open-source plat-                           of the source and target domains and the division of the training and
+forms are selected for the source domain and the target domain, where                        testing data are the same as other benchmarks. For the source domain,
+the images of the source domain have a simple background, and the                            the training and testing data contain 14,578 and 9698 images, respec-
+images of the target domain have a field background. The training                            tively. For the target domain, the training and testing data contain 2673
+and testing data of the source and target domains are all divided into                       and 1784 images, respectively.
+6:4. For the source domain, the training and testing data contain 2688                           DG-Wheat. The data of the ‘‘DG-Wheat’’ benchmark is mainly
+and 1784 images, respectively. For the target domain, the training and                       obtained from Goyal et al. (2021)12 and the open-source platform
+testing data contain 6030 and 4012 images, respectively.                                     Mendeley.13 The image selection of the source and target domains and
+    DG-Citrus. The data of the ‘‘DG-Citrus’’ benchmark is mainly ob-                         the division of the training and testing data are the same as other
+tained from the open-source platform, including the Kaggle.4 56 The                          benchmarks. For the source domain, the training and testing data
+image selection of the source and target domains and the division of the                     contain 653 and 433 images, respectively. For the target domain, the
+training and testing data are the same as the ‘‘DG-Apple’’ benchmark.                        training and testing data contain 1792 and 1194 images, respectively.
+For the source domain, the training and testing data contain 6133                                Moreover, for the five benchmarks, except for the ‘‘DG-Plant’’
+and 4087 images, respectively. For the target domain, the training and                       benchmark, some images are obtained from the AIChallenger14 and
+testing data contain 227 and 150 images, respectively.                                       FGVC8 Plant Pathology datasets.15
+    DG-Rice. The data of the ‘‘DG-Rice’’ benchmark is mainly obtained
+from Sethy et al. (2020)7 and the open-source platform Kaggle.89 The                         3.3. Evaluations
+
+                                                                                                 Models. Since pre-trained models perform well in various down-
+  1
+     https://aistudio.baidu.com/datasetdetail/11591.                                         stream tasks, especially when the amount of data is limited, this work
+   2
+     https://www.kaggle.com/datasets/nirmalsankalana/apple-tree-leaf-
+disease-dataset.
+   3                                                                                           10
+     https://github.com/JasonYangCode/AppleLeaf9.                                                 https://www.kaggle.com/datasets/nirmalsankalana/taiwan-tomato-
+   4
+     https://www.kaggle.com/datasets/oarcanjomiguel/citrus-greening/data.                    leaves-dataset.
+   5                                                                                           11
+     https://www.kaggle.com/datasets/myprojectdictionary/citrus-leaf-                             https://www.kaggle.com/datasets/ashishmotwani/tomato.
+                                                                                               12
+disease-image.                                                                                    https://drive.google.com/drive/folders/1OHKtwD1UrdmhqxrpQEeF_X_
+   6
+     https://www.kaggle.com/datasets/shuvokumarbasak4004/orange-leaf-                        pqKotxRGD.
+                                                                                               13
+disease-dataset.                                                                                  https://data.mendeley.com/datasets/wgd66f8n6h/1.
+   7                                                                                           14
+     https://data.mendeley.com/datasets/fwcj7stb8r/1.                                             https://aistudio.baidu.com/aistudio/datasetdetail/76075.
+   8                                                                                           15
+     https://www.kaggle.com/datasets/shayanriyaz/riceleafs.                                       https://www.kaggle.com/datasets/jirkaborovec/plant-pathology-2021-
+   9
+     https://www.kaggle.com/datasets/anshulm257/rice-disease-dataset.                        fgvc8-960px.
+
+
+                                                                                        5
+K. Zhan et al.                                                                                                    Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+Table 2
+Performance comparison of ‘‘DG-Plant’’, ‘‘DG-Apple’’, and ‘‘DG-Citrus’’ benchmarks under the DG setting in four architectures of the ResNet-50 (RN50) (He et al., 2016), the
+MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’, and ‘‘R’’ denote the
+Accuracy, Precision, and Recall. The abbreviation ‘‘FTS’’ means fine-tuning strategies.
+ Models           FTS         DG-Plant                                          DG-Apple                                              DG-Citrus
+                              A            P           R            F1          A             P            R             F1           A             P            R             F1
+                  Full        31.5         19.5        30.3         17.2        57.1          23.7         25.7          21.3         79.3          81.8         79.5          79.0
+ RN50
+                  Freeze      35.7         22.8        23.6         16.8        21.9          30.2         27.7          16.1         71.3          75.1         71.6          70.4
+                  Full        12.4         20.1        26.6         13.5        52.5          28.0         19.1          15.6         74.0          76.5         74.2          73.5
+ MNV2
+                  Freeze      16.8         17.1        23.9         14.1        32.3          31.1         43.0          24.9         56.0          57.8         55.7          52.6
+                  Full        18.8         16.6        26.6         13.3        19.3          12.7         15.3          11.1         50.7          25.3         50.0          33.6
+ ViT
+                  Freeze      11.0         7.0         8.9          4.7         40.7          18.0         19.2          16.5         51.3          75.5         50.7          35.1
+                  Full        13.7         17.2        23.4         13.5        70.1          67.8         65.8          64.7         63.3          70.9         63.7          60.0
+ EVA02
+                  Freeze      4.2          6.5         11.6         4.7         54.3          22.6         17.0          14.2         54.7          57.4         54.2          49.0
+
+
+
+explores the effectiveness of different pre-trained models in domain                       3.4. Analysis
+generalization, supervised source domain, and supervised target do-
+main settings of plant leaf disease recognition. Based on this, the six                        Tables 2 and 3 show the performance of six benchmarks in four
+benchmarks are evaluated on four models, including the ResNet-50 (He                       models under the DG setting. Moreover, to observe the performance
+et al., 2016), MobileNetV2 (Sandler et al., 2018), Vision Transformer                      gaps of six benchmarks between the DG setting and supervised setting,
+(ViT) (Dosovitskiy, 2020), and EVA02 (Fang et al., 2024). In particular,                   Tables 4, 5, 6, and 7 show the performance of six benchmarks in
+                                                                                           four models under supervised source domain setting and supervised
+EVA02 uses ViT as the encoder. Moreover, different from convolutional
+                                                                                           target domain setting, respectively. According to these experimental
+neural networks, which are pre-trained on the ImageNet-1K dataset,
+                                                                                           results, the analysis and discussion are from three sides, including
+the Transformer and vision foundation models are pre-trained on the
+                                                                                           the generalization ability of different models in unseen domains, the
+ImageNet-21K dataset and other datasets. Specifically, the ResNet-50,
+                                                                                           effectiveness of different models in Plant leaf disease recognition, and
+MobileNetV2 models are pre-trained on the ImageNet-1K (Deng et al.,                        the effectiveness of two fine-tuning strategies in the DG setting.
+2009) dataset. The ViT model is pre-trained on the ImageNet-21K (Deng                          The generalization ability of different models in unseen do-
+et al., 2009) dataset. The EVA02 model is pre-trained on a merged                          mains. A significant performance gap persists between the DG and
+dataset consisting of ImageNet-21K (Deng et al., 2009), CC12M (Chang-                      supervised settings, which demonstrates that the generalization ability
+pinyo et al., 2021), OpenImages (Kuznetsova et al., 2020), COCO (Lin                       of models in the unseen domain is limited. For comparisons of per-
+et al., 2014), Object365 (Shao et al., 2019), CC3M (Sharma et al.,                         formance among three settings, the performances of six benchmarks
+2018), ADE20K (Zhou et al., 2019) datasets.                                                between the DG setting and the supervised target domain setting have
+    Experimental settings. The experiments contain three experimen-                        significant gaps in four models. For example, the accuracy, precision,
+tal settings, including domain generalization (DG), supervised source                      recall, and F1 score of ‘‘DG-Apple’’ based on the ResNet-50 model using
+domain, and supervised target domain settings. For experiments under                       ‘‘Full’’ fine-tune strategy are 31.5%, 19.5%, 30.3%, and 17.2%, while
+                                                                                           the accuracy, precision, recall, and F1 score of ‘‘Trg-Apple’’ are 99.6%,
+the DG setting, the model is trained on the training data of the source
+                                                                                           99.3%, 99.3%, and 99.3%, which has the performance gaps of 68.1%,
+domain and tested on the testing data of the target domain. For
+                                                                                           79.8%, 69%, and 82.1%. This performance gap exists in all four models
+experiments under the supervised source domain setting, the training
+                                                                                           evaluated, which means that there is still a long way to go before the
+and testing data are from the source domain. Similarly, for experiments
+                                                                                           model toward from the laboratory to the field.
+under the supervised target domain setting, the training and testing                           The effectiveness of different models in the Plant leaf disease
+data are from the target domain. Note that the benchmarks are termed                       recognition. Although these models achieve worse performance in
+‘‘Src-Plant/Trg-Plant’’, ‘‘Src-Apple/Trg-Apple’’, ‘‘Src-Citrus/Trg-Citrus’’,               six benchmarks under the DG setting, they achieve superior perfor-
+‘‘Src-Rice/Trg-Rice’’, ‘‘Src-Tomato/Trg-Tomato’’, and ‘‘Src-Wheat/Trg-                     mance in six benchmarks under the supervised source domain and
+Wheat’’ in these two settings, respectively, where the abbreviations of                    target domain settings. However, when the models are pre-trained
+‘‘Src’’ and ‘‘Trg’’ indicate the source domain and target domain. Two                      on ImageNet-1K, contrary to the intuition in computer vision tasks
+fine-tuning strategies are leveraged in experiments, where ‘‘Full’’ means                  that the Transformer-based models can achieve better performance in
+the entire network is fine-tuned and ‘‘Freeze’’ means all backbone pa-                     image classification tasks (Sarmadi et al., 2024; Maurício et al., 2023)
+rameters are fixed, with training solely on the classifier. All experiments                since the Transformer-based model is an advanced architecture than
+are conducted on two NVIDIA RTX 3090 GPUs with 200 epochs. The                             convolutional neural networks (CNNs), the CNN-based models, includ-
+resolution of input images is resized to 224 × 224 × 3.                                    ing the ResNet-50, MobileNetV2, and MAE models, achieve superior
+                                                                                           performance than the Transformer-based model ViT. For example, the
+    Metrics. Four metrics are utilized, including Accuracy, Precision,
+                                                                                           MobileNetV2 achieves 100% performance in terms of accuracy, preci-
+Recall, and F1, which are denoted as follows:
+                                                                                           sion, recall, and F1 score on the ‘‘Src-Citrus’’, ‘‘Src-Rice’’, ‘‘Src-Tomato’’,
+                      𝑇𝑃 + 𝑇𝑁                                                              ‘‘Trg-Citrus’’, ‘‘Trg-Rice’’, and ‘‘Trg-Tomato’’ benchmarks, while the ViT
+𝐴𝑐𝑐𝑢𝑟𝑎𝑐𝑦 =                                                                      (1)
+                 𝑇𝑃 + 𝐹𝑁 + 𝑇𝑁 + 𝐹𝑃                                                         model achieves suboptimal performance in these benchmarks. This
+                                                                                           phenomenon may be caused by the characteristic of Transformer-based
+                   𝑇𝑃
+𝑃 𝑟𝑒𝑐𝑖𝑠𝑖𝑜𝑛 =                                                                    (2)        models is that which success of Transformer-based models benefits from
+                 𝐹𝑃 + 𝑇𝑃
+                                                                                           capturing long-range dependencies between different image patches,
+              𝑇𝑃                                                                           which may learn spurious dependencies between the leaf disease re-
+𝑅𝑒𝑐𝑎𝑙𝑙 =                                                                        (3)
+            𝐹𝑁 + 𝑇𝑃                                                                        gions and irrelevant background regions. However, the CNN-based
+                                                                                           models are good at learning representations of local regions, which
+        2 ∗ 𝑃 𝑟𝑒𝑐𝑖𝑠𝑖𝑜𝑛 ∗ 𝑅𝑒𝑐𝑎𝑙𝑙                                                            may focus on learning representations of local leaf disease regions.
+𝐹1 =                                                                            (4)
+          𝑃 𝑟𝑒𝑐𝑖𝑠𝑖𝑜𝑛 + 𝑅𝑒𝑐𝑎𝑙𝑙                                                              In particular, the superior performance of the EVA02 model, which
+where TP, TN, FP, and FN are denoted as the numbers of true positives,                     is based on the Transformer architecture, benefits from large-scale
+true negatives, false positives, and false negatives.                                      pre-trained datasets.
+
+                                                                                       6
+K. Zhan et al.                                                                                                    Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+Table 3
+Performance comparison of ‘‘DG-Rice’’, ‘‘DG-Tomato’’, and ‘‘DG-Wheat’’ benchmarks under the DG setting in four architectures of the ResNet-50 (RN50) (He et al., 2016), the
+MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’, and ‘‘R’’ denote the
+Accuracy, Precision, and Recall. The abbreviation ‘‘FTS’’ means fine-tuning strategies.
+ Models          FTS           DG-Rice                                           DG-Tomato                                            DG-Wheat
+                               A           P            R            F1          A            P            R             F1           A             P            R             F1
+                 Full          36.5        37.7         36.3         23.7        48.6         43.8         42.3          39.5         69.0          73.9         66.8          65.6
+ RN50
+                 Freeze        41.0        48.2         37.9         29.6        39.3         32.2         34.2          30.9         80.0          80.0         79.6          79.7
+                 Full          37.9        37.2         35.7         27.1        51.9         45.6         43.2          40.8         70.9          72.4         69.4          69.3
+ MNV2
+                 Freeze        35.2        41.1         35.7         22.4        43.8         40.2         36.8          34.6         72.1          76.1         70.2          69.7
+                 Full          39.0        31.9         37.2         27.0        43.9         53.5         37.0          34.7         77.7          77.8         77.2          77.4
+ ViT
+                 Freeze        35.5        27.0         31.1         25.9        26.1         20.5         22.9          20.2         72.3          72.1         71.8          71.9
+                 Full          40.7        39.0         37.5         30.5        50.2         47.5         44.9          43.5         70.4          77.1         68.1          66.7
+ EVA02
+                 Freeze        31.4        43.4         33.5         17.9        37.9         28.4         28.9          25.3         67.5          73.1         65.1          63.4
+
+
+Table 4
+Performance comparison of ‘‘DG-Plant’’, ‘‘DG-Apple’’, and ‘‘DG-Citrus’’ benchmarks under the supervised source domain setting in four architectures of the ResNet-50 (RN50) (He
+et al., 2016), the MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’, and
+‘‘R’’ denote the Accuracy, Precision, and Recall. The abbreviation ‘‘FTS’’ means fine-tuning strategies.
+ Models          FTS           Src-Plant                                         Src-Apple                                            Src-Citrus
+                               A           P            R            F1          A            P            R             F1           A             P            R             F1
+                 Full          100         100          100          100         97.6         94.5         94.9          94.7         100           100          100           100
+ RN50
+                 Freeze        99.6        99.5         99.6         99.5        97.3         93.9         93.7          93.8         100           100          100           100
+                 Full          100         100          100          100         97.6         94.5         94.9          94.7         100           100          100           100
+ MNV2
+                 Freeze        100         100          100          100         97.6         94.5         94.5          94.5         100           100          100           100
+                 Full          94.3        93.3         91.4         91.4        97.0         93.7         91.6          91.9         99.8          99.5         98.3          98.9
+ ViT
+                 Freeze        84.1        83.3         79.4         79.5        74.0         71.4         72.8          67.9         99.0          97.7         88.6          92.6
+                 Full          99.4        99.4         99.2         99.3        98.9         95.8         96.6          95.5         100           100          100           100
+ EVA02
+                 Freeze        97.9        97.0         97.2         97.0        93.1         81.4         82.6          81.2         99.8          97.2         99.9          98.5
+
+
+Table 5
+Performance comparison of ‘‘DG-Rice’’, ‘‘DG-Tomato’’, and ‘‘DG-Wheat’’ benchmarks under the supervised source domain setting in four architectures of the ResNet-50 (RN50) (He
+et al., 2016), the MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’, and
+‘‘R’’ denote the Accuracy, Precision, and Recall. The abbreviation ‘‘FTS’’ means fine-tuning strategies.
+ Models          FTS           Src-Rice                                          Src-Tomato                                           Src-Wheat
+                               A           P            R            F1          A            P            R             F1           A             P            R             F1
+                 Full          100         100          100          100         100          100          100           100          99.9          99.5         99.9          99.7
+ RN50
+                 Freeze        91.5        89.9         89.7         89.8        99.4         99.5         99.4          99.5         100           100          100           100
+                 Full          100         100          100          100         100          100          100           100          100           100          100           100
+ MNV2
+                 Freeze        100         100          100          100         100          100          100           100          100           100          100           100
+                 Full          80.4        79.6         77.0         77.7        90.4         87.3         91.2          88.0         96.8          92.9         94.1          93.5
+ ViT
+                 Freeze        72.8        68.8         65.7         66.0        85.5         85.9         84.3          84.4         94.9          91.0         87.6          89.2
+                 Full          100         100          100          100         100          100          100           100          100           100          100           100
+ EVA02
+                 Freeze        100         100          100          100         100          100          100           100          100           100          100           100
+
+
+Table 6
+Performance comparison of ‘‘DG-Plant’’, ‘‘DG-Apple’’, and ‘‘DG-Citrus’’ benchmarks under the supervised target domain setting in four architectures of the ResNet-50 (RN50) (He
+et al., 2016), the MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’, and
+‘‘R’’ denote the Accuracy, Precision, and Recall. The abbreviation ‘‘FTS’’ means fine-tuning strategies.
+ Models          FTS           Trg-Plant                                         Trg-Apple                                            Trg-Citrus
+                               A           P            R            F1          A            P            R             F1           A             P            R             F1
+                 Full          99.6        99.3         99.3         99.3        99.1         95.7         94.9          95.2         100           100          100           100
+ RN50
+                 Freeze        97.4        98.6         97.4         98.0        96.2         92.9         91.4          92.1         100           100          100           100
+                 Full          99.8        99.5         99.5         99.5        99.1         95.6         94.8          95.1         100           100          100           100
+ MNV2
+                 Freeze        99.9        99.6         99.7         99.7        99.1         95.4         95.3          95.4         100           100          100           100
+                 Full          96.5        87.4         84.5         83.7        95.0         87.0         84.3          83.9         90.8          91.1         90.8          90.7
+ ViT
+                 Freeze        86.8        79.5         68.3         71.7        89.4         81.5         77.2          79.1         87.7          87.9         87.7          87.7
+                 Full          99.8        99.5         99.4         99.5        99.4         99.1         99.2          99.1         100           100          100           100
+ EVA02
+                 Freeze        94.2        96.1         91.6         93.5        98.9         95.4         96.1          95.4         100           100          100           100
+
+
+
+    The effectiveness of two fine-tuning strategies in the DG set-                          leaf disease dataset to optimize the weights of the models. Although
+ting. In most cases, the performance of different models using the                          the ‘‘Full’’ fine-tuning strategy can achieve better performance, the
+‘‘Full’’ fine-tuning strategy is better than the performance using the                      computational cost of the ‘‘Full’’ fine-tuning strategy is also more than
+‘‘Freeze’’ fine-tuning strategy. This phenomenon may be caused by the                       the ‘‘Freeze’’ fine-tuning strategy, especially for large-scale models,
+pre-trained dataset of these models is irrelevant to the plant leaf disease                 such as the ViT and EVA02 models. As shown in Table 8, there is a large
+images. Thus, the models should be fine-tuned in the specific plant                         difference in training memory between these two fine-tuning strategies
+
+                                                                                        7
+K. Zhan et al.                                                                                                     Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+Table 7
+Performance comparison of ‘‘DG-Rice’’, ‘‘DG-Tomato’’, and ‘‘DG-Wheat’’ benchmarks under the supervised target domain setting in four architectures of the ResNet-50 (RN50) (He
+et al., 2016), the MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’, and
+‘‘R’’ denote the Accuracy, Precision, and Recall. The abbreviation ‘‘FTS’’ means fine-tuning strategies.
+ Models          FTS            Trg-Rice                                           Trg-Tomato                                          Trg-Wheat
+                                A            P          R            F1            A             P         R                F1         A             P               R          F1
+                 Full           100          100        100          100           100           100       100              100        99.9          99.9            100        99.9
+ RN50
+                 Freeze         99.3         99.3       99.3         99.3          99.0          99.0      98.8             98.8       99.7          99.7            99.7       99.7
+                 Full           100          100        100          100           100           100       100              100        100           100             100        100
+ MNV2
+                 Freeze         100          100        100          100           100           100       100              100        99.9          99.9            99.9       99.9
+                 Full           96.3         96.6       94.9         95.6          92.5          94.3      84.9             87.5       90.1          91.1            89.5       89.8
+ ViT
+                 Freeze         85.4         83.7       85.5         84.6          76.7          75.3      71.2             72.7       89.0          88.9            89.0       88.9
+                 Full           100          100        100          100           100           100       100              100        100           100             100        100
+ EVA02
+                 Freeze         100          100        100          100           100           100       100              100        100           100             100        100
+
+
+Table 8
+Computational cost analysis of ‘‘DG-Apple’’ benchmark in four architectures of the ResNet-50 (RN50) (He et al., 2016), the MobileNetV2 (MNV2) (Sandler et al., 2018), the Vision
+Transformer (ViT) (Dosovitskiy, 2020), and the EVA02 (Fang et al., 2024). In particular, except for total training time, other computational cost metrics are the same among all
+benchmarks, since total training time relates to the amount of training data.
+ Models                                    ResNet-50                        MobileNetV2                           ViT                                      EVA02
+                                           Full             Freeze          Full                Freeze            Full               Freeze                Full              Freeze
+ Batch size                                128              128             128                 128               32                 128                   16                128
+ Training memory (M)                       10 882           1453            9671                1383              15 234             3763                  14 552            5210
+ Total training time (h)                   0.60             0.57            0.57                0.58              2.20               0.83                  3.64              1.13
+ Trainable parameter size (M)              23.524           0.016           2.234               0.010             310.272            1.024                 310.272           1.024
+ FLOPs (G)                                 4.109            4.109           0.313               0.313             59.696             59.696                81.147            81.147
+ Inference time (ms/iter)                  15.4             12.2            12.4                13.1              17.3               16.9                  25.1              24.0
+
+
+
+
+Fig. 2. The illustration of the proposed approach which consists of a style-sensitive distillation (SSD) module, a logit-prototype memory bank (LPMB), and the logit-prototype
+matching strategy (LPMS). The SSD module can eliminate domain-specific information about features extracted from the source domain and augmented images by the encoder.
+The LPMB aims to preserve the prototypical logits and then uses the LPMS to learn domain-invariant prototypical logits, which can further improve the generalization ability of
+the PLDR model in unseen domains.
+
+
+based on four models. The training memory and total training time                             4. The proposed approach
+of the ‘‘Full’’ fine-tuning strategy are much more than the ‘‘Freeze’’
+fine-tuning strategy, where the difference in computational cost is                               In this section, first, we provide an overview of the proposed
+significant in the ViT and EVA02 models.                                                      approach. Second, the style-sensitive distillation (SSD) module is in-
+    Based on the above analysis and discussion, there are some lim-                           troduced. Then, the logit-prototype memory bank (LPMB) and the
+itations of domain generalization plant leaf disease recognition (DG-                         logit-prototype matching strategy (LPMS) are introduced. Finally, the
+PLDR). First, the performance of DG-PLDR is far from the performance                          total training loss is introduced.
+of supervised PLDR, which demonstrates that the generalization ability
+of models in the unseen domain is limited. Second, the ‘‘Full’’ fine-                         4.1. Overview
+tuning strategy exposes the expensive computational cost, while the
+performance in the ‘‘Freeze’’ fine-tuning strategy is limited.                                   The proposed style-sensitive distillation and prototype-based match-
+    To alleviate these limitations, a prototype-based matching approach                       ing (SDPM) approach is illustrated in Fig. 2. The proposed SDPM
+is proposed to improve the generalization ability of the model in the                         approach contains five parts: an image encoder, a classifier, a style-
+unseen domain. The proposed approach contains a play-and-plug fine-                           sensitive distillation (SSD) module, a logit-prototype memory bank
+tuning strategy, termed the logit-prototype matching strategy, which                          (LPMB), and a logit-prototype matching strategy (LPMS). First, the
+aims to improve the performance in the unseen domain under the                                input images 𝑥 from the source domain are used to generate the
+‘‘Freeze’’ fine-tuning strategy.                                                              augmented images 𝐴(𝑥) by using the data augmentation, such as color
+
+                                                                                          8
+K. Zhan et al.                                                                                                     Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+
+
+Fig. 3. The illustration of the proposed SSD module, which first obtains pairs of relation matrices generated from the features of the source domain and augmented images. Then,
+the style-sensitive information, which is represented by the discrepancies between pairs of relation matrices, is eliminated to learn style-insensitive contextual relations.
+
+
+jitter, Gaussian blur, etc. The 𝑥 and 𝐴(𝑥) are fed into the image encoder                  matrix 𝐷, a larger probability means a smaller difference between the
+to extract the features 𝑍𝑥 and 𝑍𝐴(𝑥) , respectively. Second, the features                  𝑅𝑥 and 𝑅𝐴(𝑥) , which is more style-insensitive. Thus, the style-insensitive
+𝑍𝑥 and 𝑍𝐴(𝑥) are used to generate a style-insensitive relation matrix by                   mask 𝑀 can be generated as follows:
+using the SSD module to eliminate domain-specific information about                               {
+                                                                                                    1, if 𝐷𝑖,𝑗 ≥ 𝑡ℎ𝑟
+features. Then, the features are put to the classifier to obtain the logits,               𝐌𝑖,𝑗 =                    𝑖, 𝑗 ∈ [0, 𝐻𝑊 ].                              (9)
+which represent the confidence score of categories. For one thing, these                            0, otherwise
+logits are utilized to generate prototypical logits, which are used to                     where 𝑡ℎ𝑟 is a learnable threshold which is initialized to 0.5.
+learn domain-invariant prototypical logits of plant leaf diseases. For                        Then, the style-insensitive mask 𝑀 is used to distill the 𝑅𝑥 and
+another, these logits are used to generate the probability of categories                   𝑅𝐴(𝑥) , which is denoted as follows:
+to learn effective information for plant leaf disease classification by
+using the cross-entropy loss with one-hot labels. The cross-entropy loss                   𝑅̂ 𝑥 = 𝑅𝑥 ∗ 𝑀                                                                         (10)
+𝑐𝑙𝑠 is denoted as follows:
+
+𝑐𝑙𝑠 = −𝑌 ⋅ log(𝑃 𝑟𝑒𝑑)                                                           (5)       𝑅̂ 𝐴(𝑥) = 𝑅𝐴(𝑥) ∗ 𝑀                                                                   (11)
+
+where 𝑃 𝑟𝑒𝑑 is the prediction and 𝑌 is the ground truth.                                   where ∗ denotes the element-wise multiplication. Finally, the distilled
+  In the following subsections, we sequentially introduce the SSD                          𝑅̂ 𝑥 and 𝑅̂ 𝐴(𝑥) are utilized to weight the features 𝑍𝑥 and 𝑍𝐴(𝑥) , which
+module, the LPMB, the LPMS, and our total training loss.                                   are denoted as follows:
+
+                                                                                           𝑍̂ 𝑥 = 𝑍𝑥 + 𝑍𝑥 ⋅ 𝑅̂ 𝑥                                                                 (12)
+4.2. The style-sensitive distillation (SSD) module
+                                                                                           𝑍̂ 𝐴(𝑥) = 𝑍𝐴(𝑥) + 𝑍𝐴(𝑥) ⋅ 𝑅̂ 𝐴(𝑥)                                                     (13)
+    To eliminate domain-specific information of features extracted by
+the encoder, a style-sensitive distillation (SSD) module is proposed to
+improve the generalization ability of the model in unseen domains. The                     4.3. The logit-prototype memory bank (LPMB)
+illustration of the SSD module is shown in Fig. 3.
+    For features 𝑍𝑥 ∈ 𝐵×𝐶×𝐻×𝑊 and 𝑍𝐴(𝑥) ∈ 𝐵×𝐶×𝐻×𝑊 extracted                                  Since deep neural networks are more biased to learn domain-
+by each layer of the encoder, the contextual relation matrices are                         specific features, which decreases the generalization ability of models
+generated, respectively, which are denoted as follows:                                     in unseen domains, the LPMB aims to preserve the prototypical logits
+                                                                                           in an external memory bank for learning domain-invariant prototypical
+𝑅𝑥 = 𝑍𝑥 ⋅ (𝑍𝑥 )𝑇                                                                 (6)
+                                                                                           logits of plant leaf diseases. Thus, first, the initialized prototypical logits
+                                                                                           𝑝 can be formulated as follows:
+𝑅𝐴(𝑥) = 𝑍𝐴(𝑥) ⋅ (𝑍𝐴(𝑥) )𝑇                                                        (7)
+                                                                                           𝑝 𝑖 = 𝑐𝑖                                                                              (14)
+where 𝑅𝑥 ∈       𝐵×𝐻𝑊 ×𝐻𝑊  and 𝑅𝐴(𝑥) ∈      𝐵×𝐻𝑊 ×𝐻𝑊 are contextual rela-
+tions matrices. 𝐻𝑊 equals 𝐻 × 𝑊 . ⋅ denotes the matrix multiplication.                     where 𝑖 ∈ [0, 𝑛] and 𝑛 is the number of classes. 𝑝𝑖 denotes the proto-
+Since there is a distribution shift between the input images 𝑥 and the                     typical logits of 𝑖th class and 𝑐𝑖 denotes the original logits of 𝑖th class.
+augmented images 𝐴(𝑥), this leads to differences in their contextual re-                   Second, for every iteration, the original logits 𝑐 are utilized to update
+lations matrices 𝑅𝑥 and 𝑅𝐴(𝑥) . To generate domain-invariant contextual                    the prototypical logits 𝑝, which is formulated as follows:
+relations matrices, the difference matrix 𝐷 is first obtained by using the
+                                                                                           𝑝𝑖 = 𝑚𝑝𝑖 + (1 − 𝑚)𝑐𝑖                                                                  (15)
+Manhattan Distance to count the difference between the 𝑅𝑥 and 𝑅𝐴(𝑥) ,
+which is denoted as follows:                                                               where 𝑚 is a trade-off parameter. Finally, these prototypical logits 𝑝
+                                                                                           are preserved in an external memory bank 𝑀, which can be denoted
+𝐷 = 𝐼 − 𝑆𝑜𝑓 𝑡𝑚𝑎𝑥(‖𝑅𝑥 − 𝑅𝐴(𝑥) ‖1 )                                                (8)
+                                                                                           as follows:
+where 𝑆𝑜𝑓 𝑡𝑚𝑎𝑥(⋅) is used to generate the probability of the difference
+                                                                                           𝑀 = {𝑝1 , 𝑝2 , 𝑝3 , … , 𝑝𝑛 }                                                          (16)
+between the 𝑅𝑥 and 𝑅𝐴(𝑥) . 𝐼 means an all-ones matrix. In the difference
+
+                                                                                       9
+K. Zhan et al.                                                                                          Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+4.4. The logit-prototype matching strategy                                           in the ‘‘DG-Plant’’ benchmark are shown in Fig. 4. Compared with the
+                                                                                     performance of Transformer-based models, e.g., ViT and EVA02, the
+    To avoid the disturbance of domain-specific information, such as                 ResNet-50 and MobileNetV2 models, which are convolutional neural
+irrelevant background, styles, etc, the LPMS seeks to match the original             network-based models, achieve better performance in terms of Recall
+logits to the prototypical logits from the external memory bank 𝑀 for                and F1 Score. We argue that this phenomenon may be caused by the
+learning domain-invariant prototypical logits of plant leaf diseases. For            long-range dependency relations of image patches in the Transformer-
+achieving this goal, the logit-prototype contrastive learning loss 𝑙𝑝𝑐𝑙             based models, which may focus more on the relations between dis-
+between the prototypical logits 𝑝 and the original logits 𝑐 is computed,             ease regions and background regions. When the background changes,
+which is denoted as follows:                                                         the generalization ability of models is decreased by the relations be-
+                                                                                     tween disease regions and background regions. Compared with the
+            ∑
+            𝑛
+                         𝑒𝑥𝑝(𝑝𝑖 ⋅ 𝑐𝑖 ∕𝜏)
+𝑙𝑝𝑐𝑙 = −       𝑦𝑖 log ∑𝑛                                               (17)         MobileNetV2 model, the advantage of the ResNet-50 model is the larger
+            𝑖=1         𝑖=1 𝑒𝑥𝑝(𝑝𝑖 ⋅ 𝑐𝑖 ∕𝜏)                                          parameters that may learn more generalized representations.
+where 𝜏 is the temperature parameter. 𝑦 is the ground truth. ⋅ is the
+dot product to compute the similarity between the prototypical logits                5.3. Comparison with existing methods
+𝑝 and the original logits 𝑐. The value of the 𝑙𝑝𝑐𝑙 is low when the
+                                                                                         To further verify the effectiveness of the proposed approach, some
+original logits 𝑐 are similar to their prototypes 𝑝𝑖 and dissimilar to
+                                                                                     recent methods, which offer the source codes, are reproduced to com-
+all other prototypes, which means that the 𝑙𝑝𝑐𝑙 encourages the same
+                                                                                     pare with the proposed approach on the ‘‘DG-Plant’’ benchmark based
+logits between the prototypical logits 𝑝 and the original logits 𝑐 to
+                                                                                     on ResNet-101, MobileNetV2, and ViT models using the ‘‘Full’’ fine-
+pull each other while pushing away others. Thus, the domain-invariant
+                                                                                     tuning strategy. The comparison results are shown in Table 11. Com-
+prototypical logits are learned by minimizing 𝑙𝑝𝑐𝑙 to optimize the
+                                                                                     pared with the LeafGAN (Cap et al., 2020) method based on the
+original logits 𝑐 to be closer to the prototypical logits 𝑝.
+                                                                                     ResNet-101 model, the proposed approach achieves improvements of
+                                                                                     4.8%, 7.2%, 4.3%, and 6.7% in terms of accuracy, precision, recall, and
+4.5. The training loss
+                                                                                     F1 score. Compared with the LSAM (Chen et al., 2021) method based
+                                                                                     on the MobileNetV2 model, the performance of the proposed approach
+    The overall objective of our approach can be formulated as follows:              is increased by 2.4%, 0.6%, 4.2%, and 2.0% in terms of accuracy,
+ = 𝑠𝑒𝑔 + 𝜆𝑙𝑝𝑐𝑙                                                       (18)         precision, recall, and F1 score, respectively. Compared with the CL-
+                                                                                     ViT (Chai et al., 2024) and EFG-ViT (Chang et al., 2024) methods
+where 𝜆 is the trade-off parameter.                                                  based on the ViT model, the proposed approach also achieves better
+                                                                                     performance.
+5. Experiments
+                                                                                     5.4. Ablation experiments
+    In this section, the experimental settings, the quantitative analy-
+sis, the ablation experiments, and hyper-parameter experiments are                       In this section, the ablation experiments are conducted on the ‘‘DG-
+discussed.                                                                           Plant’’ benchmark to analyze the contributions of different components
+                                                                                     to the final performance. The results are given in Table 12.
+5.1. Experimental settings                                                               For the ‘‘DG-Plant’’ benchmark, compared with the baseline, the
+                                                                                     use of the SSD module brings a significant performance gain of 4.6%,
+    The proposed approach, based on four models, including the                       0.9%, 4.8%, and 1.7% in terms of accuracy, precision, recall, and
+ResNet-50, MobileNetV2, ViT, and EVA02, is evaluated on six bench-                   F1 score, which demonstrates that the elimination of domain-specific
+marks under the DG setting. All experimental settings are the same                   information by the SSD module is beneficial for training the encoder of
+as in Section 3.3, except for increasing some hyper-parameters in the                the model to enhance domain-invariant information. Compared with
+experimental settings of the proposed approach, such as 𝜆, 𝑚, and 𝜏.                 only using the SSD module, the use of LPMB and LPMS constraints also
+In particular, the hyper-parameters 𝜆, 𝑚, and 𝜏 are set to 0.1, 0.99,                yields improvements in performance in terms of accuracy, precision,
+and 0.8. Moreover, different from Section 3.3, which conducts the                    recall, and F1 score, which demonstrates that learning the prototypical
+experiments under the supervised source domain, supervised target                    logits is important to improve the generalization ability of the model
+                                                                                     in unseen domains.
+domain, and DG settings, in this section, only the experiments under the
+DG setting are conducted to evaluate the effectiveness of the proposed
+                                                                                     5.5. Hyper-parameter experiments
+approach.
+                                                                                         The performance dependencies of hyper-parameters 𝜆, 𝜏, and 𝑚 are
+5.2. Comparison with four models
+                                                                                     studied, which are shown in Table 13.
+                                                                                         First, the hyper-parameter 𝜆 is utilized to balance the contributions
+    The results are shown in Tables 9 and 10. Compared with the                      between the cross-entropy loss of classification and the learning of
+baseline models, the proposed approach achieves superior performance                 prototypical logits. As shown in Table 13, 𝜆 is set to the weights as
+in terms of accuracy, precision, recall, and F1 score in six bench-                  0.1 to achieve the best performance, which is marked in bold.
+marks. Overall, the performance of the proposed approach using the                       Second, the temperature parameter 𝜏 is used to affect the sensitivity
+‘‘Full’’ fine-tuning strategy is better than using the ‘‘Freeze’’ fine-tuning        to the similarity between the logits and their corresponding prototypes.
+strategy in most cases. However, the performance gain obtained by                    In particular, the smaller value of 𝜏 may lead to a higher difference
+using the ‘‘Freeze’’ fine-tuning strategy between the baseline and the               between the logit and the most similar irrelevant prototype, which
+proposed approach is greater than using the ‘‘Full’’ fine-tuning strategy,           causes the model to be more inclined to separate them. On the contrary,
+which means the proposed approach can learn domain-invariant logits                  the higher value of 𝜏 may lead to a reduction in the difference between
+by using the logit-prototype matching strategy for the classifier, im-               the logit and the irrelevant prototype. As shown in Table 13, 𝜏 is set to
+proving the generalization ability in unseen domains. This phenomenon                the values of 0.8 to achieve the best performance.
+reveals that there is potential work to train more generalizable models                  Finally, the hyper-parameter 𝑚 is used to update the prototype of
+with minimal computational costs.                                                    logits in the logit-prototype memory bank. As shown in Table 13, 𝑚 is
+    Moreover, to show the advantage of the four models, the accuracy,                set to the weights as 0.99 to achieve the best performance, which is
+precision, recall, F1 score, and loss curves of the proposed approach                marked in bold.
+
+                                                                                10
+K. Zhan et al.                                                                                                           Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+Table 9
+Performance comparison of ‘‘DG-Plant’’, ‘‘DG-Apple’’, and ‘‘DG-Citrus’’ benchmarks under the DG setting between the proposed approach and the baselines, including the ResNet-50
+(R) (He et al., 2016), the MobileNetV2 (M) (Sandler et al., 2018), the Vision Transformer (V) (Dosovitskiy, 2020), and the EVA02 (E) (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’,
+and ‘‘R’’ denote the Accuracy, Precision, and Recall. The abbreviations ‘‘Mo’’, ‘‘Me’’, and ‘‘FTS’’ mean models, methods, and fine-tuning strategies.
+ Mo          Me            FTS           DG-Plant                                        DG-Apple                                              DG-Citrus
+                                         A           P           R           F1          A            P              R            F1           A            P              R          F1
+                           Full          31.5        19.5        30.3        17.2        57.1         23.7           25.7         21.3         79.3         81.8           79.5       79.0
+             base
+                           Freeze        35.7        22.8        23.6        16.8        21.9         30.2           27.7         16.1         71.3         75.1           71.6       70.4
+ R
+                           Full          42.3        40.1        36.8        35.1        67.6         62.5           66.9         61.2         83.7         83.9           83.8       83.7
+             Ours
+                           Freeze        40.7        37.4        35.6        33.3        44.4         51.2           50.9         42.5         74.9         79.9           75.2       73.9
+                           Full          12.4        20.1        26.6        13.5        52.5         28.0           19.1         15.6         74.0         76.5           74.2       73.5
+             base
+                           Freeze        16.8        17.1        23.9        14.1        32.3         31.1           43.0         24.9         56.0         57.8           55.7       52.6
+ M
+                           Full          25.7        18.5        31.1        17.4        64.6         58.4           61.3         56.2         78.4         82.1           78.6       77.9
+             Ours
+                           Freeze        22.2        18.0        27.4        15.1        52.9         52.4           55.2         45.9         60.8         70.2           61.2       56.1
+                           Full          18.8        16.6        26.6        13.3        19.3         12.7           15.3         11.1         50.7         25.3           50.0       33.6
+             base
+                           Freeze        11.0        7.0         8.9         4.7         40.7         18.0           19.2         16.5         51.3         75.5           50.7       35.1
+ V
+                           Full          26.2        23.8        25.4        16.9        31.8         26.9           36.8         21.8         66.1         78.4           66.5       62.3
+             Ours
+                           Freeze        17.0        23.2        23.2        14.8        54.0         34.6           27.7         21.1         59.5         77.4           60.0       52.1
+                           Full          13.7        17.2        23.4        13.5        70.1         67.8           65.8         64.7         63.3         70.9           63.7       60.0
+             base
+                           Freeze        4.2         6.5         11.6        4.7         54.3         22.6           17.0         14.2         54.7         57.4           54.2       49.0
+ E
+                           Full          24.2        19.3        30.0        16.5        82.3         73.7           66.1         66.7         79.7         84.3           79.9       79.1
+             Ours
+                           Freeze        16.7        18.1        25.2        15.0        73.7         72.7           32.8         35.8         66.9         78.8           67.3       63.4
+
+
+Table 10
+Performance comparison of ‘‘DG-Rice’’, ‘‘DG-Tomato’’, and ‘‘DG-Wheat’’ benchmarks under the DG setting between the proposed approach and the baselines, including the ResNet-50
+(R) (He et al., 2016), the MobileNetV2 (M) (Sandler et al., 2018), the Vision Transformer (V) (Dosovitskiy, 2020), and the EVA02 (E) (Fang et al., 2024). The symbols ‘‘A’’, ‘‘P’’,
+and ‘‘R’’ denote the Accuracy, Precision, and Recall. The abbreviations ‘‘Mo’’, ‘‘Me’’, and ‘‘FTS’’ mean models, methods, and fine-tuning strategies.
+ Mo          Me            FTS           DG-Rice                                         DG-Tomato                                             DG-Wheat
+                                         A           P           R           F1          A            P              R            F1           A            P              R          F1
+                           Full          36.5        37.7        36.3        23.7        48.6         43.8           42.3         39.5         69.0         73.9           66.8       65.6
+             base
+                           Freeze        41.0        48.2        37.9        29.6        39.3         32.2           34.2         30.9         80.0         80.0           79.6       79.7
+ R
+                           Full          49.3        37.5        48.7        34.2        55.7         50.3           43.9         42.0         73.9         80.9           71.8       71.1
+             Ours
+                           Freeze        48.0        37.1        47.4        34.6        52.4         43.6           38.4         36.2         86.1         86.0           86.1       86.1
+                           Full          37.9        37.2        35.7        27.1        51.9         45.6           43.2         40.8         70.9         72.4           69.4       69.3
+             base
+                           Freeze        35.2        41.1        35.7        22.4        43.8         40.2           36.8         34.6         72.1         76.1           70.2       69.7
+ M
+                           Full          50.0        46.6        49.4        36.6        56.7         47.9           46.5         46.0         82.6         82.8           83.0       82.6
+             Ours
+                           Freeze        48.6        41.4        48.0        35.8        54.8         44.6           38.2         37.0         75.1         83.2           72.9       72.2
+                           Full          39.0        31.9        37.2        27.0        43.9         53.5           37.0         34.7         77.7         77.8           77.2       77.4
+             base
+                           Freeze        35.5        27.0        31.1        25.9        26.1         20.5           22.9         20.2         72.3         72.1           71.8       71.9
+ V
+                           Full          51.3        58.8        50.6        36.2        54.0         51.5           38.1         37.5         84.7         84.9           84.2       84.4
+             Ours
+                           Freeze        48.7        44.1        48.1        37.7        30.9         25.9           21.4         17.5         80.6         81.9           81.5       80.6
+                           Full          40.7        39.0        37.5        30.5        50.2         47.5           44.9         43.5         70.4         77.1           68.1       66.7
+             base
+                           Freeze        31.4        43.4        33.5        17.9        37.9         28.4           28.9         25.3         67.5         73.1           65.1       63.4
+ E
+                           Full          58.9        62.9        59.3        52.5        58.9         57.2           51.5         51.1         78.4         78.3           78.2       78.3
+             Ours
+                           Freeze        36.9        49.2        40.7        27.6        45.1         45.0           38.0         35.7         74.9         78.5           73.2       73.1
+
+
+                    Table 11
+                    Comparison with related works in the ‘‘DG-Plant’’ benchmark based on the ResNet-101, MobileNetV2, and ViT models using the ‘‘Full’’ fine-tuning
+                    strategy. The best results are marked in bold.
+                     Models               Methods                            Venue                        Train on DG-Plant
+                                                                                                          Accuracy            Precision         Recall          F1 score
+                                          LeafGAN (Cap et al., 2020)         TASE’20                      27.3                18.7              26.8            16.6
+                     ResNet-101
+                                          Our                                –                            32.1                25.9              31.1            23.3
+                                          LSAM (Chen et al., 2021)           ASC’21                       23.3                17.9              26.9            15.4
+                     MobileNetV2
+                                          Our                                –                            25.7                18.5              31.1            17.4
+                                          CL-ViT (Chai et al., 2024)         Neurocomputing’24            21.6                20.5              22.9            15.7
+                     ViT                  EFG-ViT (Chang et al.,             ESWA’24                      22.8                19.9              23.6            16.5
+                                          2024)
+                                          Our                                –                            26.2                23.8              25.4            16.9
+
+
+
+
+5.6. Comparison with different style transfer methods                                           AdaIN and SHM, although the AdaIN and SHM can generate more
+                                                                                                diverse samples than the simple data augmentation, the simple data
+    We compare the performance of different style transfer methods,                             augmentation used in the proposed approach, respectively, achieves
+including the AdaIN (Huang and Belongie, 2017) and SHM (Zhao                                    better performance in terms of accuracy, precision, recall, and F1
+et al., 2022b), to the simple data augmentation used in the proposed                            score. This phenomenon may be caused by the corrupted discriminative
+approach. The results are shown in Table 14. Compared with the                                  regions of plant disease during style transfer using AdaIN and SHM. To
+
+                                                                                          11
+K. Zhan et al.                                                                                                     Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+
+
+Fig. 4. The accuracy, precision, recall, F1 score, and loss curves of the proposed approach in the ‘‘DG-Plant’’ benchmark based on ResNet-50, MobileNetV2, ViT, and EVA02
+models using the ‘‘Full’’ fine-tuning strategy.
+
+
+                          Table 12
+                          Ablation experiments in the ‘‘DG-Plant’’ benchmark based on the EVA02 model using the ‘‘Full’’ fine-tuning strategy.
+                           Models        Methods         SSD         LPMB + LPMS               Train on DG-Plant
+                                                                                               Accuracy        Precision         Recall        F1 score
+                                         Baseline        –           –                         13.7            17.2              23.4          13.5
+                                                         √
+                           EVA02                                     –                         18.3            18.1              28.2          15.2
+                                                                     √
+                                         Ours            –                                     22.2            18.0              27.4          15.0
+                                                         √           √
+                                                                                               24.2            19.3              30.0          16.5
+
+
+Table 13
+Hyper-parameters experiments in the ‘‘DG-Plant’’ benchmark based on the ResNet-50 model using the ‘‘Full’’ fine-tuning strategy.
+ Metrics           𝜆                                                      𝜏                                                        𝑚
+                   1.0           0.1            0.01         0.001        0.6           0.7           0.8           0.9            0.8           0.9            0.99           0.999
+ Accuracy          41.2          42.3           41.4         40.6         41.5          42.1          42.3          42.3           41.7          42.1           42.3           42.1
+ Precision         33.7          40.1           36.3         37.4         37.2          39.2          40.1          38.8           38.7          36.7           40.1           38.0
+ Recall            35.4          36.8           36.3         35.6         36.0          36.2          36.8          36.2           36.0          36.3           36.8           35.6
+ F1 score          32.5          35.1           32.9         33.2         32.9          34.1          35.1          34.1           33.9          33.6           35.1           33.4
+
+
+
+
+Fig. 5. Visualization comparison of the augmented images between other style randomization methods (AdaIN Huang and Belongie, 2017 and SHM Zhao et al., 2022b), image
+generation models (DCGAN Radford et al., 2015 and CycleGAN Zhu et al., 2017), and simple data augmentation. The input images are set as the content images. For using the
+AdaIN (Huang and Belongie, 2017) and SHM (Zhao et al., 2022b) methods, natural images from the ImageNet (Deng et al., 2009) dataset are set as the style images. The healthy
+images are set to the style images for using the DCGAN (Radford et al., 2015) and CycleGAN (Zhu et al., 2017) models. Note that the discriminative regions in augmented images
+generated by the AdaIN (Huang and Belongie, 2017) and SHM (Zhao et al., 2022b) are corrupted. In contrast, the DCGAN (Radford et al., 2015), CycleGAN (Zhu et al., 2017),
+and simple data augmentation can generate better synthetic images without corruption.
+
+
+
+
+                                                                                       12
+K. Zhan et al.                                                                                             Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+                      Table 14
+                      Comparison results in the ‘‘DG-Plant’’ benchmark for different style transfer methods used in the proposed approach based
+                      on the ResNet-50 model using the ‘‘Full’’ fine-tuning strategy.
+                       Methods                                Train on DG-Plant
+                                                              Accuracy                  Precision              Recall                  F1 score
+                       Data augmentation                      42.3                      40.1                   36.8                    35.1
+                       AdaIN (Huang and                       40.8                      38.1                   33.5                    32.1
+                       Belongie, 2017)
+                       SHM (Zhao et al.,                      42.1                      37.5                   35.9                    33.5
+                       2022b)
+
+
+
+verify this point, the augmented images of the AdaIN, SHM, and data                    effective information is eliminated, this effective information cannot
+augmentation are shown in Fig. 5. As shown in Fig. 5, the discrimi-                    be re-learned from the latter training stage since the weights of the
+native regions in augmented images generated by the AdaIN and SHM                      backbone are frozen. Based on these limitations, some valuable future
+are corrupted. Moreover, we also show the synthetic images generated                   works are summarized as follows:
+by the DCGAN (Radford et al., 2015) and CycleGAN (Zhu et al., 2017),                       Benchmark Scale. The scale of datasets is key to the training of
+which are better than the augmented images generated by using AdaIN                    models. Thus, more plant leaf disease data from different categories of
+and SHM, that is, these synthetic images are without the corruption. In                diseases should be collected to build large-scale DG-PLDR benchmarks,
+addition, the disease regions of these synthetic images differ from the                which is key to boosting PLDR from the laboratory to the field in the
+input content images, which enhances the diversity of data to some                     future.
+extent. Thus, in the future, using generative models to generate diverse                   Long-tailed Distribution Problem. In the DG-PLDR, there is not
+images may be a key scheme for improving the generalization ability                    only the class imbalance problem but also the distribution shift im-
+of models in unseen domains.                                                           balance problem, that is, the attribute imbalance problem, such as
+    In conclusion, although the augmented images generated by simple                   long-tail weather distribution, and day and night condition distribution.
+data augmentation cannot fully reflect the style of the real world, the                Thus, how to give a better solution for class and attribute imbalance
+                                                                                       problems for DG-PLDR is worth studying in the future. In addition,
+styles between the original and augmented images have discrepancies
+                                                                                       some recent methods, such as ClGanNet (Sharma et al., 2024a) and
+to some extent, which is conducive to boosting the SSD module to learn
+                                                                                       WeedGan (Sharma et al., 2023c), reveal that Generative Adversarial
+domain-invariant features for improving the generalization ability of
+                                                                                       Networks (GANs) (Goodfellow et al., 2020) have strong power to
+the model in unseen domains.
+                                                                                       generate synthetic images of different plant leaf diseases, which means
+                                                                                       using GANs to generate data is a very potential and valuable solution to
+6. Conclusion
+                                                                                       further improve the generalization ability of models, especially under
+                                                                                       imbalanced data, in the future.
+    In this paper, the PLDR technology is further boosted to apply to                      High-Performance and Efficient Parameter Fine-Tuning Strat-
+real-world scenes from the laboratory by establishing multiple bench-                  egy. As shown in Table 8, the ‘‘Freeze’’ fine-tuning strategy, which
+marks for domain generalization plant leaf disease recognition (DG-                    freezes all parameters of the backbone and fine-tunes parameters of the
+PLDR) and the proposed style-sensitive distillation and prototype-based                classifier, emerges the advantage of the computational cost in training
+matching (SDPM) approach. Specifically, first, multiple benchmarks                     memory and total training time compared with the ‘‘Full’’ fine-tuning
+for domain generalization plant leaf disease recognition (DG-PLDR)                     strategy which fine-tunes all parameters of the model. Thus, how to
+are proposed, which contain multi-category plants, apple, citrus, rice,                fine-tune efficiently becomes an important issue in future works. In the
+tomato, and wheat leaf disease recognition benchmarks, to boost PLDR                   future, new modules can be considered to add to the model and freezing
+from laboratory to field. Second, these benchmarks are evaluated                       the backbone of the model during training, updating only these new
+by different models, such as ResNet-50, MobileNetV2, Vision Trans-                     specific modules. This can significantly reduce the computational cost
+former, and EVA02, under the supervised learning-based and domain                      of the model and improve the generalization ability in unseen domains
+generalization-based training settings. The experimental results have                  during the fine-tuning process, leading to a more in-depth study of
+shown that the performance of the supervised learning-based and                        different models in DG-PLDR.
+domain generalization-based training settings has a large gap. This
+performance gap demonstrates the motivation of this work, that is, the                 CRediT authorship contribution statement
+model trained on supervised learning cannot generalize well to unseen
+domains that have a different distribution from the training data.                        Kun Zhan: Writing – original draft, Visualization, Validation,
+Based on this, this work proposes the SDPM approach to improve the                     Methodology, Investigation. Yingqiong Peng: Writing – review
+generalization ability of the model in unseen domains. The proposed                    & editing, Visualization, Supervision, Funding acquisition. Muxin
+approach, based on several models, is evaluated on multiple DG-PLDR                    Liao: Writing – review & editing, Supervision, Methodology, Formal
+benchmarks in terms of accuracy, precision, recall, and F1 score. The                  analysis. Yinglong Wang: Writing – review & editing, Supervision,
+                                                                                       Project administration, Funding acquisition.
+experimental results are compared with the baseline models and recent
+methods, achieving better performance.
+                                                                                       Declaration of competing interest
+    However, this work is just an initial effort to promote PLDR from
+the laboratory to the field, since there are some limitations. First,                      The authors declare that they have no known competing finan-
+although this work builds six benchmarks by collecting available data                  cial interests or personal relationships that could have appeared to
+from everywhere, the benchmark scale is still limited regarding plant                  influence the work reported in this paper.
+leaf and disease categories. Second, the proposed approach ignores
+the long-tailed distribution problem, which may achieve suboptimal                     Acknowledgments
+performance. Third, although the proposed SSD module can eliminate
+domain-specific information, some effective information may also be                       This work was supported in part by the National Natural Sci-
+discarded since domain-specific information and other effective infor-                 ence Foundation of China under grant 62262028, in part by the
+mation do not disentangle explicitly, leading to a limited increase in                 Natural Science Foundation of Jiangxi Province, China under grant
+performance. Especially using the ‘‘Freeze’’ fine-tuning strategy, when                20242BAB25082.
+
+                                                                                  13
+K. Zhan et al.                                                                                                             Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+Data availability                                                                                   Huang, X., Belongie, S., 2017. Arbitrary style transfer in real-time with adaptive
+                                                                                                        instance normalization. In: Proceedings of the IEEE International Conference on
+                                                                                                        Computer Vision. pp. 1501–1510.
+    Data will be made available on request.
+                                                                                                    Hughes, D., Salathé, M., et al., 2015. An open access repository of images on plant
+                                                                                                        health to enable the development of mobile disease diagnostics. arXiv preprint
+                                                                                                        arXiv:1511.08060.
+References                                                                                          Kamal, K., Yin, Z., Wu, M., Wu, Z., 2019. Depthwise separable convolution architectures
+                                                                                                        for plant disease classification. Comput. Electron. Agric. 165, 104948.
+Ahmad, A., El Gamal, A., Saraswat, D., 2023. Toward generalization of deep learning-                Kaur, P., Harnal, S., Gautam, V., Singh, M.P., Singh, S.P., 2022. An approach for
+    based plant disease identification under controlled and field conditions. IEEE Access               characterization of infected area in tomato leaf disease based on deep learning
+    11, 9042–9057.                                                                                      and object detection technique. Eng. Appl. Artif. Intell. 115, 105210.
+Alqahtani, Y., Nawaz, M., Nazir, T., Javed, A., Jeribi, F., Tahir, A., 2023. An improved            Krizhevsky, A., Sutskever, I., Hinton, G.E., 2012. Imagenet classification with deep
+    deep learning approach for localization and recognition of plant leaf diseases.                     convolutional neural networks. Adv. Neural Inf. Process. Syst. 25.
+    Expert Syst. Appl. 230, 120717.                                                                 Kuznetsova, A., Rom, H., Alldrin, N., Uijlings, J., Krasin, I., Pont-Tuset, J., Kamali, S.,
+Bao, W., Yang, X., Liang, D., Hu, G., Yang, X., 2021. Lightweight convolutional neural                  Popov, S., Malloci, M., Kolesnikov, A., et al., 2020. The open images dataset v4:
+    network model for field wheat ear disease identification. Comput. Electron. Agric.                  Unified image classification, object detection, and visual relationship detection at
+    189, 106367.                                                                                        scale. Int. J. Comput. Vis. 128 (7), 1956–1981.
+Bock, C., Poole, G., Parker, P., Gottwald, T., 2010. Plant disease severity estimated               Li, Y., Nie, J., Chao, X., 2020. Do we really need deep CNN for plant diseases
+    visually, by digital photography and image analysis, and by hyperspectral imaging.                  identification? Comput. Electron. Agric. 178, 105803.
+    Crit. Rev. Plant Sci. 29 (2), 59–107.                                                           Li, D., Yin, Z., Zhao, Y., Zhao, W., Li, J., 2023a. MLFAnet: A tomato disease
+Cai, C., Wang, Q., Cai, W., Yang, Y., Hu, Y., Li, L., Wang, Y., Zhou, G., 2023.                         classification method focusing on ood generalization. Agric. 13 (6), 1140.
+    Identification of grape leaf diseases based on VN-BWT and siamese DWOAM-DRNet.                  Li, M., Zhou, G., Chen, A., Li, L., Hu, Y., 2023b. Identification of tomato leaf diseases
+    Eng. Appl. Artif. Intell. 123, 106341.                                                              based on LMBRNet. Eng. Appl. Artif. Intell. 123, 106195.
+Cap, Q.H., Uga, H., Kagiwada, S., Iyatomi, H., 2020. Leafgan: An effective data
+                                                                                                    Liao, M., Hua, G., Tian, S., Zhang, Y., Zou, W., Li, X., 2022. Exploring more concen-
+    augmentation method for practical plant disease diagnosis. IEEE Trans. Autom.
+                                                                                                        trated and consistent activation regions for cross-domain semantic segmentation.
+    Sci. Eng. 19 (2), 1258–1267.
+                                                                                                        Neurocomputing 500, 938–948.
+Cap, Q.H., Uga, H., Kagiwada, S., Iyatomi, H., 2022. LeafGAN: An effective data
+                                                                                                    Liao, M., Tian, S., Zhang, Y., Hua, G., Zou, W., Li, X., 2023a. Calibration-based
+    augmentation method for practical plant disease diagnosis. IEEE Trans. Autom.
+                                                                                                        dual prototypical contrastive learning approach for domain generalization semantic
+    Sci. Eng. 19 (2), 1258–1267.
+                                                                                                        segmentation. In: Proceedings of the 31st ACM International Conference on
+Chai, A.Y.H., Lee, S.H., Tay, F.S., Bonnet, P., Joly, A., 2024. Beyond supervi-
+                                                                                                        Multimedia. MM ’23, Association for Computing Machinery, New York, NY, USA,
+    sion: Harnessing self-supervised learning in unseen plant disease recognition.
+                                                                                                        pp. 2199–2210. http://dx.doi.org/10.1145/3581783.3611792.
+    Neurocomputing 128608.
+                                                                                                    Liao, M., Tian, S., Zhang, Y., Hua, G., Zou, W., Li, X., 2023b. Domain-invariant informa-
+Chang, B., Wang, Y., Zhao, X., Li, G., Yuan, P., 2024. A general-purpose edge-feature
+                                                                                                        tion aggregation for domain generalization semantic segmentation. Neurocomputing
+    guidance module to enhance vision transformers for plant disease identification.
+                                                                                                        546, 126273.
+    Expert Syst. Appl. 237, 121638.
+                                                                                                    Liao, M., Tian, S., Zhang, Y., Hua, G., Zou, W., Li, X., 2024a. Calibration-based multi-
+Changpinyo, S., Sharma, P., Ding, N., Soricut, R., 2021. Conceptual 12m: Pushing web-
+                                                                                                        prototype contrastive learning for domain generalization semantic segmentation in
+    scale image-text pre-training to recognize long-tail visual concepts. In: Proceedings
+                                                                                                        traffic scenes. IEEE Trans. Intell. Transp. Syst. 1–17.
+    of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. pp.
+                                                                                                    Liao, M., Tian, S., Zhang, Y., Hua, G., Zou, W., Li, X., 2024b. PDA: Progressive domain
+    3558–3568.
+                                                                                                        adaptation for semantic segmentation. Knowl.-Based Syst. 284, 111179.
+Chen, J., Chen, J., Zhang, D., Sun, Y., Nanehkaran, Y.A., 2020. Using deep transfer
+                                                                                                    Liao, M., Tian, S., Zhang, Y., Hua, G., Zou, W., Li, X., 2024c. Preserving label-related
+    learning for image-based plant disease identification. Comput. Electron. Agric. 173,
+                                                                                                        domain-specific information for cross-domain semantic segmentation. IEEE Trans.
+    105393.
+                                                                                                        Intell. Transp. Syst. 1–15.
+Chen, J., Zhang, D., Suzauddola, M., Zeb, A., 2021. Identifying crop diseases using
+                                                                                                    Lin, T.-Y., Maire, M., Belongie, S., Hays, J., Perona, P., Ramanan, D., Dollár, P.,
+    attention embedded MobileNet-V2 model. Appl. Soft Comput. 113, 107901.
+                                                                                                        Zitnick, C.L., 2014. Microsoft coco: Common objects in context. In: Computer
+Chen, L., Zou, J., Yuan, Y., He, H., 2023. Improved domain adaptive rice disease image
+                                                                                                        Vision–ECCV 2014: 13th European Conference, Zurich, Switzerland, September
+    recognition based on a novel attention mechanism. Comput. Electron. Agric. 208,
+                                                                                                        6-12, 2014, Proceedings, Part V 13. Springer, pp. 740–755.
+    107806.
+Cho, S.-B., Jeong, S.-H., Yu, J.-W., Choi, J.-B., Kim, M.K., 2023. Heterogeneous domain             Liu, Z., Lin, Y., Cao, Y., Hu, H., Wei, Y., Zhang, Z., Lin, S., Guo, B., 2021a. Swin
+    adaptation method for tomato leaf disease classification base on cyclegan. J. Intell.               transformer: Hierarchical vision transformer using shifted windows. In: Proceedings
+    Fuzzy Systems (Preprint), 1–12.                                                                     of the IEEE/CVF International Conference on Computer Vision. pp. 10012–10022.
+Cui, Z., Li, K., Kang, C., Wu, Y., Li, T., Li, M., 2023. Plant and disease recognition based        Liu, X., Min, W., Mei, S., Wang, L., Jiang, S., 2021b. Plant disease recognition: A
+    on PMF pipeline domain adaptation method: Using bark images as meta-dataset.                        large-scale benchmark dataset and a visual region and loss reweighting approach.
+    Plants 12 (18), 3280.                                                                               IEEE Trans. Image Process. 30, 2003–2015.
+Deng, J., Dong, W., Socher, R., Li, L.-J., Li, K., Fei-Fei, L., 2009. Imagenet: A large-            Luo, Y., Zheng, L., Guan, T., Yu, J., Yang, Y., 2019. Taking a closer look at domain shift:
+    scale hierarchical image database. In: 2009 IEEE Conference on Computer Vision                      Category-level adversaries for semantics consistent domain adaptation. In: Proceed-
+    and Pattern Recognition. Ieee, pp. 248–255.                                                         ings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition. pp.
+Dosovitskiy, A., 2020. An image is worth 16x16 words: Transformers for image                            2507–2516.
+    recognition at scale. arXiv preprint arXiv:2010.11929.                                          Maurício, J., Domingues, I., Bernardino, J., 2023. Comparing vision transformers and
+Fan, X., Luo, P., Mu, Y., Zhou, R., Tjahjadi, T., Ren, Y., 2022. Leaf image based plant                 convolutional neural networks for image classification: A literature review. Appl.
+    disease identification using transfer learning and feature fusion. Comput. Electron.                Sci. 13 (9), 5521.
+    Agric. 196, 106892.                                                                             Mishra, D., Pandey, A., Sharma, V., et al., 2023. Plant image disease detection using
+Fang, Y., Sun, Q., Wang, X., Huang, T., Wang, X., Cao, Y., 2024. Eva-02: A visual                       deep learning. In: 2023 4th International Conference on Smart Electronics and
+    representation for neon genesis. Image Vis. Comput. 149, 105171.                                    Communication. ICOSEC, IEEE, pp. 1169–1172.
+Ferentinos, K.P., 2018. Deep learning models for plant disease detection and diagnosis.             Nawaz, M., Nazir, T., Javed, A., Amin, S.T., Jeribi, F., Tahir, A., 2024. CoffeeNet: A
+    Comput. Electron. Agric. 145, 311–318.                                                              deep learning approach for coffee plant leaves diseases recognition. Expert Syst.
+Gonzalez-Huitron, V., León-Borges, J.A., Rodriguez-Mata, A., Amabilis-Sosa, L.E.,                       Appl. 237, 121481.
+    Ramírez-Pereda, B., Rodriguez, H., 2021. Disease detection in tomato leaves via                 Nazki, H., Yoon, S., Fuentes, A., Park, D.S., 2020. Unsupervised image translation using
+    CNN with lightweight architectures implemented in raspberry Pi 4. Comput.                           adversarial networks for improved plant disease recognition. Comput. Electron.
+    Electron. Agric. 181, 105951.                                                                       Agric. 168, 105117.
+Goodfellow, I., Pouget-Abadie, J., Mirza, M., Xu, B., Warde-Farley, D., Ozair, S.,                  Pacal, I., 2024. Enhancing crop productivity and sustainability through disease iden-
+    Courville, A., Bengio, Y., 2020. Generative adversarial networks. Commun. ACM                       tification in maize leaves: Exploiting a large dataset with an advanced vision
+    63 (11), 139–144.                                                                                   transformer model. Expert Syst. Appl. 238, 122099.
+Goyal, L., Sharma, C.M., Singh, A., Singh, P.K., 2021. Leaf and spike wheat disease                 Pal, A., Kumar, V., 2023. AgriDet: Plant leaf disease severity classification using
+    detection & classification using an improved deep convolutional architecture.                       agriculture detection framework. Eng. Appl. Artif. Intell. 119, 105754.
+    Inform. Med. Unlocked 25, 100642.                                                               Picon, A., Alvarez-Gila, A., Seitz, M., Ortiz-Barredo, A., Echazarra, J., Johannes, A.,
+Habaragamuwa, H., Oishi, Y., Tanaka, K., 2024. Achieving explainability for plant                       2019a. Deep convolutional neural networks for mobile capture device-based crop
+    disease classification with disentangled variational autoencoders. Eng. Appl. Artif.                disease classification in the wild. Comput. Electron. Agric. 161, 280–290.
+    Intell. 133, 107982.                                                                            Picon, A., Seitz, M., Alvarez-Gila, A., Mohnke, P., Ortiz-Barredo, A., Echazarra, J.,
+He, K., Zhang, X., Ren, S., Sun, J., 2016. Deep residual learning for image recog-                      2019b. Crop conditional convolutional neural networks for massive multi-crop plant
+    nition. In: Proceedings of the IEEE Conference on Computer Vision and Pattern                       disease classification over cell phone acquired images taken on real field conditions.
+    Recognition. pp. 770–778.                                                                           Comput. Electron. Agric. 167, 105093.
+
+
+                                                                                               14
+K. Zhan et al.                                                                                                             Engineering Applications of Arti cial Intelligence 156 (2025) 111168
+
+
+Radford, A., Metz, L., Chintala, S., 2015. Unsupervised representation learning with                Szegedy, C., Vanhoucke, V., Ioffe, S., Shlens, J., Wojna, Z., 2016. Rethinking the
+    deep convolutional generative adversarial networks. arXiv preprint arXiv:1511.                      inception architecture for computer vision. In: Proceedings of the IEEE Conference
+    06434.                                                                                              on Computer Vision and Pattern Recognition. pp. 2818–2826.
+Sahu, S.K., Pandey, M., 2023. An optimal hybrid multiclass SVM for plant leaf disease               Tan, M., Le, Q., 2021. Efficientnetv2: Smaller models and faster training. In:
+    detection using spatial fuzzy C-means model. Expert Syst. Appl. 214, 118989.                        International Conference on Machine Learning. PMLR, pp. 10096–10106.
+Sandler, M., Howard, A., Zhu, M., Zhmoginov, A., Chen, L.-C., 2018. Mobilenetv2:                    Thakur, P.S., Khanna, P., Sheorey, T., Ojha, A., 2022. Trends in vision-based machine
+    Inverted residuals and linear bottlenecks. In: Proceedings of the IEEE Conference                   learning techniques for plant disease identification: A systematic review. Expert
+    on Computer Vision and Pattern Recognition. pp. 4510–4520.                                          Syst. Appl. 208, 118117.
+Sarmadi, A., Razavi, Z.S., van Wijnen, A.J., Soltani, M., 2024. Comparative analysis                Wang, Y., Wang, H., Peng, Z., 2021. Rice diseases detection and classification using
+    of vision transformers and convolutional neural networks in osteoporosis detection                  attention based neural network and bayesian optimization. Expert Syst. Appl. 178,
+    from X-ray images. Sci. Rep. 14 (1), 18007.                                                         114770.
+Sethy, P.K., Barpanda, N.K., Rath, A.K., Behera, S.K., 2020. Deep feature based rice                Wang, J., Wu, Q., Liu, T., Wang, Y., Li, P., Yuan, T., Ji, Z., 2024a. Fourier domain
+    leaf disease identification using support vector machine. Comput. Electron. Agric.                  adaptation for the identification of grape leaf diseases. Appl. Sci. 14 (9), 3727.
+    175, 105527.                                                                                    Wang, H., Zhang, J., Yin, Z., Huang, L., Wang, J., Ma, X., 2024b. A deep evidence
+Shao, S., Li, Z., Zhang, T., Peng, C., Yu, G., Zhang, X., Li, J., Sun, J., 2019. Objects365:            fusion framework for apple leaf disease classification. Eng. Appl. Artif. Intell. 136,
+    A large-scale, high-quality dataset for object detection. In: Proceedings of the                    109011.
+    IEEE/CVF International Conference on Computer Vision. pp. 8430–8439.                            Wu, W., 2023. Tea leaf disease classification using domain adaptation method. Front.
+Sharma, P., Ding, N., Goodman, S., Soricut, R., 2018. Conceptual captions: A cleaned,                   Comput. Intell. Syst. 3 (2), 48–50.
+    hypernymed, image alt-text dataset for automatic image captioning. In: Proceedings              Wu, X., Fan, X., Luo, P., Choudhury, S.D., Tjahjadi, T., Hu, C., 2023. From laboratory
+    of the 56th Annual Meeting of the Association for Computational Linguistics                         to field: Unsupervised domain adaptation for plant disease recognition in the wild.
+    (Volume 1: Long Papers). pp. 2556–2565.                                                             Plant Phenomics 5, 0038.
+Sharma, V., Tripathi, A.K., Daga, P., Mittal, H., et al., 2024a. ClGanNet: A novel method           Wu, H., Fang, L., Yu, Q., Yang, C., 2024. Composite descriptor based on contour and
+    for maize leaf disease identification using ClGan and deep CNN. Signal Process.,                    appearance for plant species identification. Eng. Appl. Artif. Intell. 133, 108291.
+    Image Commun. 120, 117074.                                                                      Yang, Y., Soatto, S., 2020. Fda: Fourier domain adaptation for semantic segmentation.
+Sharma, V., Tripathi, A.K., Mittal, H., 2022. Technological revolutions in smart farming:               In: Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
+    Current trends, challenges & future directions. Comput. Electron. Agric. 201,                       Recognition. pp. 4085–4095.
+    107217.                                                                                         Zhang, F., Jin, X., Lin, G., Jiang, J., Wang, M., An, S., Hu, J., Lyu, Q., 2024. Hybrid
+Sharma, V., Tripathi, A.K., Mittal, H., 2023a. CLDA-net: A novel citrus leaf disease at-                attention network for citrus disease identification. Comput. Electron. Agric. 220,
+    tention network for early identification of leaf diseases. In: 2023 15th International              108907.
+    Conference on Computer and Automation Engineering. ICCAE, IEEE, pp. 178–182.                    Zhang, S., Wen, L., Bian, X., Lei, Z., Li, S.Z., 2018. Single-shot refinement neural
+Sharma, V., Tripathi, A.K., Mittal, H., 2023b. DLMC-net: Deeper lightweight multi-class                 network for object detection. In: Proceedings of the IEEE Conference on Computer
+    classification model for plant leaf disease detection. Ecol. Inform. 75, 102025.                    Vision and Pattern Recognition. pp. 4203–4212.
+Sharma, V., Tripathi, A.K., Mittal, H., Nkenyereye, L., 2024b. SoyaTrans: A novel                   Zhao, Y., Sun, C., Xu, X., Chen, J., 2022a. RIC-net: A plant disease classification model
+    transformer model for fine-grained visual classification of soybean leaf disease                    based on the fusion of inception and residual structure and embedded attention
+    diagnosis. Expert Syst. Appl. 125385.                                                               mechanism. Comput. Electron. Agric. 193, 106644.
+Sharma, V., Tripathi, A.K., Mittal, H., Parmar, A., Soni, A., Amarwal, R., 2023c.                   Zhao, Y., Zhong, Z., Zhao, N., Sebe, N., Lee, G.H., 2022b. Style-hallucinated dual
+    Weedgan: a novel generative adversarial network for cotton weed identification.                     consistency learning for domain generalized semantic segmentation. In: Computer
+    Vis. Comput. 39 (12), 6503–6519.                                                                    Vision–ECCV 2022: 17th European Conference, Tel Aviv, Israel, October 23–27,
+Simonyan, K., Zisserman, A., 2014. Very deep convolutional networks for large-scale                     2022, Proceedings, Part XXVIII. Springer, pp. 535–552.
+    image recognition. arXiv preprint arXiv:1409.1556.                                              Zhao, R., Zhu, Y., Li, Y., 2023. CLA: A self-supervised contrastive learning method for
+Singh, D., Jain, N., Jain, P., Kayal, P., Kumawat, S., Batra, N., 2020. PlantDoc: A dataset             leaf disease identification with domain adaptation. Comput. Electron. Agric. 211,
+    for visual plant disease detection. In: Proceedings of the 7th ACM IKDD CoDS and                    107967.
+    25th COMAD. pp. 249–253.                                                                        Zhou, B., Zhao, H., Puig, X., Xiao, T., Fidler, S., Barriuso, A., Torralba, A., 2019.
+Singh, A.K., Rao, A., Chattopadhyay, P., Maurya, R., Singh, L., 2024. Effective plant                   Semantic understanding of scenes through the ade20k dataset. Int. J. Comput. Vis.
+    disease diagnosis using vision transformer trained with leafy-generative adversarial                127, 302–321.
+    network-generated images. Expert Syst. Appl. 124387.                                            Zhou, C., Zhong, Y., Zhou, S., Song, J., Xiang, W., 2023. Rice leaf disease identification
+Sunil, C., Jaidhar, C., Patil, N., 2023. Tomato plant disease classification using multi-               by residual-distilled transformer. Eng. Appl. Artif. Intell. 121, 106020.
+    level feature fusion with adaptive channel spatial and pixel attention mechanism.               Zhu, J.-Y., Park, T., Isola, P., Efros, A.A., 2017. Unpaired image-to-image translation us-
+    Expert Syst. Appl. 228, 120381.                                                                     ing cycle-consistent adversarial networks. In: Proceedings of the IEEE International
+                                                                                                        Conference on Computer Vision. pp. 2223–2232.
+
+
+
+
+                                                                                               15
+

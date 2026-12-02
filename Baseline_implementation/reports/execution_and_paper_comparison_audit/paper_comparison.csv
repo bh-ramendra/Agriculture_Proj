@@ -1,0 +1,8 @@
+paper,method_or_config,our_accuracy_pct,paper_accuracy_pct,acc_diff_pp,our_macro_f1_pct,paper_macro_f1_pct,f1_diff_pp,eval_n,protocol_comparable,reproduction_status,notes
+Nguyen_2026,DINOv2-B_224,48.7288,48.3,0.4288,47.9646,45.5,2.4646,236,yes_N_and_method,CONDITIONAL_GO,Verified features+joblib+TSV; paper N=236/27; single seed 42
+Nguyen_2026,DINOv2-B_518,49.1525,51.1,-1.9475,46.6490,49.5,-2.8510,236,yes_N_and_method,CONDITIONAL_GO,Verified; paper reports 51.1±0.7 multi-seed; ours single seed below mean
+Zhan_2025,ResNet50_baseline,17.20,31.5,NOT_COMPARABLE,13.29,17.2,NOT_COMPARABLE,2576,NO,NO_GO_official,Public PV-PlantDoc fallback vs official DG-Plant
+Zhan_2025,SSD_only,17.55,NOT AVAILABLE,NOT AVAILABLE,14.48,NOT AVAILABLE,NOT AVAILABLE,2576,NO,component_complete_protocol_mismatch,No matched official SSD-only row cited
+Zhan_2025,LPMS_only,12.19,NOT AVAILABLE,NOT AVAILABLE,9.16,NOT AVAILABLE,NOT AVAILABLE,2576,NO,component_complete_protocol_mismatch,Underperforms baseline on public protocol
+Zhan_2025,SSD_LPMS_full_DGPLDR,14.98,42.3,NOT_COMPARABLE,11.88,35.1,NOT_COMPARABLE,2576,NO,NO_GO_official,Paper RN50 Ours Full 42.3/35.1 on DG-Plant; protocols not matched
+Zhan_2025,SDPM_exact,NOT AVAILABLE,NOT AVAILABLE,NOT AVAILABLE,NOT AVAILABLE,NOT AVAILABLE,NOT AVAILABLE,NOT AVAILABLE,NO,UNVERIFIED,Simplified path must not be labeled exact

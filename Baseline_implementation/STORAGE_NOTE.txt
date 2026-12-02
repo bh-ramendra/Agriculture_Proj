@@ -1,0 +1,9 @@
+Heavy checkpoints, logs, results, DINOv2-B weights, and feature caches are stored under:
+
+  /tmp/ramendra_agriculture_baseline/
+
+and symlinked into each project's checkpoints/, results/, logs/, and
+dataset/processed/{features,models}/ directories.
+
+Reason: /DATA filesystem is ~100% full (~1.3G free). /tmp has ~16G free.
+WARNING: /tmp may be cleared on reboot — copy results to durable storage when done.

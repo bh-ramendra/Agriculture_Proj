@@ -1,0 +1,9 @@
+{
+  "n_source_total": 36866,
+  "n_train": 22120,
+  "n_val": 14746,
+  "n_target": 2576,
+  "train_ratio": 0.6,
+  "seed": 42,
+  "blocker_note": "Official DG-Plant Plant_Src/Plant_Trg packages are email-gated; public PlantVillage/PlantDoc reconstruction used."
+}

@@ -1,0 +1,800 @@
+                                                                Smart Agricultural Technology 15 (2026) 102531
+
+
+                                                                    Contents lists available at ScienceDirect
+
+
+                                                           Smart Agricultural Technology
+                                          journal homepage: www.journals.elsevier.com/smart-agricultural-technology
+
+
+
+
+From laboratory to ﬁeld: Frozen foundation-model features toward robust
+plant disease recognition
+Thai Anh Nguyen                   a,   Dung Son Nguyen b , Quang Minh Dang b , Binh Nguyen Lam Phan                                           c,
+
+Loi Huu Nguyen                  d,∗
+
+a Faculty of Information Technology, Van Lang School of Technology, Van Lang University, Ho Chi Minh City, Vietnam
+b
+  FPT Polyschool, FPT University, Hanoi, Vietnam
+c Faculty of Information Technology, University of Science, VNU-HCMC, Ho Chi Minh City, Vietnam
+d
+  FPT Polyschool, FPT University, Can Tho, Vietnam
+
+
+
+
+a r t i c l e           i n f o                           a b s t r a c t
+
+Keywords:                                                 Plant-disease classiﬁers trained on the laboratory PlantVillage benchmark exceed 99% in-domain accuracy
+Plant disease recognition                                 yet collapse to ∼26–30% on the in-the-wild PlantDoc set, a ∼70 pp laboratory-to-ﬁeld gap usually blamed on
+Domain shift                                              background bias, which background removal, augmentation and test-time adaptation close only marginally. We
+Foundation models
+                                                          show the gap is largely a property of the representation: a frozen self-supervised DINOv2 backbone with a linear
+Self-supervised learning
+Vision transformer
+                                                          probe trained only on PlantVillage reaches 𝟓𝟏.𝟏 ± 𝟎.𝟕% on PlantDoc, +23.4 pp over a fully trained EﬃcientNet-B0
+Knowledge distillation                                    and +21.2 pp over MobileViT, using no ﬁeld labels and no backbone training; the separation is statistically decisive
+Precision agriculture                                     (exact per-image McNemar 𝑝 < 10−7 on every seed; across seeds, Welch 𝑝 = 8.8 × 10−9 ). The gain is not a resolution
+                                                          artefact (+20.6 pp at matched 224 px). We explain it with an exact decomposition of full-label-space (full-27)
+                                                          accuracy into a taxonomic-retention term and a within-crop discrimination term: across architectures and on
+                                                          two ﬁeld datasets, the foundation features win by keeping a leaf with its crop (retention 92% versus 21–60% for
+                                                          conventional backbones), not by discriminating diseases better. Adapting the backbone is harmful: full ﬁne-tuning
+                                                          collapses cross-domain accuracy from 50.6% to 29.4%, and neither low-rank adaptation nor weight interpolation
+                                                          beats freezing. Finally, distilling the frozen teacher into a 4 M-parameter CNN yields an edge-sized model that
+                                                          runs in 33 ms per image on a laptop-class CPU. Across matched seeds, distillation improves PlantDoc transfer.
+                                                          On PP2021, TIFD improves full-27 accuracy over plain distillation, while no variant clearly improves over the
+                                                          highly variable undistilled baseline and disease discrimination does not improve. Absolute ﬁeld accuracy (∼51%)
+                                                          nevertheless remains insuﬃcient for deployment; the results should therefore be interpreted as progress toward
+                                                          robust ﬁeld recognition rather than as a deployment-ready diagnostic.
+
+
+
+1. Introduction                                                                                 value, would suggest the problem is essentially solved. This impression
+                                                                                                does not survive contact with the ﬁeld. A laboratory image isolates a
+   Plant disease is a persistent threat to agricultural productivity and                        single ﬂattened leaf under even lighting against a clean background; a
+food security, and the growers most exposed to it (smallholders in low-                         photograph taken in a real plot instead contains cluttered vegetation,
+resource regions) are frequently the least able to obtain timely expert                         harsh and variable illumination, blur, occlusion, and overlapping leaves
+diagnosis; a camera, by contrast, now sits in almost every pocket. Hence,                       at unpredictable scale and pose. When a PlantVillage-trained classiﬁer
+an automatic system that can name a disease from a single photograph                            is evaluated on such in-the-wild imagery from PlantDoc [4], accuracy
+of a leaf is one of the most studied applications of deep learning in                           collapses, sometimes to a third of its in-domain value [5,6], a failure
+precision agriculture. The de facto public benchmark for the task is                            mode that now recurs across ﬁeld datasets and crops [4–6]. It is this
+PlantVillage [1], whose 54 306 leaves are photographed individually                             laboratory-to-ﬁeld gap, rather than in-domain accuracy, that is the real
+against a uniform laboratory background and labeled across 38 crop-                             obstacle to deploying such models on the phones and edge devices that
+disease classes. Trained on it, convolutional networks routinely exceed                         growers actually use, and closing it is the problem we address. Why does
+99% top-1 accuracy [2,3], a level of performance that, taken at face                            the gap open? The most inﬂuential explanation is the background-bias
+
+
+    ∗
+    Corresponding author.
+    E-mail addresses: anh.nt@vlu.edu.vn (T.A. Nguyen), SonND8@fe.edu.vn (D.S. Nguyen), MinhDQ8@fe.edu.vn (Q.M. Dang), 24125014@student.hcmus.edu.vn
+(B.N.L. Phan), Loinh14@fe.edu.vn (L.H. Nguyen).
+
+https://doi.org/10.1016/j.atech.2026.102531
+Received 15 June 2026; Received in revised form 28 August 2026; Accepted 31 August 2026
+Available online 2 September 2026
+2772-3755/© 2026 The Author(s). Published by Elsevier B.V. This is an open access article under the CC BY-NC-ND license (http://creativecommons.org/licenses/by-
+nc-nd/4.0/).
+T.A. Nguyen et al.                                                                                                         Smart Agricultural Technology 15 (2026) 102531
+
+
+
+
+Fig. 1. The recipe. (a) A frozen DINOv2 backbone with a linear probe trained only on PlantVillage transfers to the ﬁeld (∼51%, +23 pp over EﬃcientNet-B0), while
+ﬁne-tuning the backbone collapses it to ∼29%. (b) As a secondary deployment-oriented compression study, the frozen teacher is distilled into a 4 M-parameter
+edge-sized CNN. The student improves PlantDoc transfer, while TIFD provides a PP2021 full-27 gain over plain distillation but not a clear gain over the highly variable
+undistilled baseline.
+
+
+hypothesis. PlantVillage was assembled by photographing detached leaves               stage. Two properties make such a model appealing here. First, having
+under controlled conditions, so its backgrounds are homogeneous and,                  never been exposed to the laboratory shortcut, it has no reason to encode
+crucially, correlated with the label; a network trained only to minimize              it. Second, as the experiments demonstrate, its features lean heavily
+error has every incentive to latch onto this spurious but highly predictive           on object shape rather than on local texture [21], the very bias that
+cue rather than the disease phenotype itself, a textbook instance of                  the shape/texture literature ties to out-of-distribution robustness. We
+shortcut learning [7,8]. The hypothesis is well supported here: Noyan [9]             therefore test the simplest possible way of using such a model for plant-
+showed that a classiﬁer restricted to as few as eight background pixels               disease recognition: freeze the backbone, extract its features, and train only
+still reaches 49% accuracy on PlantVillage, conﬁrming that non-leaf                   a linear probe on PlantVillage. Nothing in the backbone is updated, and the
+pixels alone are strongly predictive in the laboratory distribution. If the           backbone never sees a single ﬁeld label, so the protocol is leakage-free on
+background is the shortcut, then removing or suppressing it ought to                  the target domain by construction: any transfer we observe is a property
+restore ﬁeld performance.                                                             of the pretrained representation, not of adaptation to the ﬁeld.
+    A substantial sub-literature has pursued exactly this along three broad                Concretely, we ask three questions. (i) Can an oﬀ-the-shelf, frozen
+lines. The ﬁrst suppresses the background directly through segmentation,              foundation representation close the laboratory-to-ﬁeld gap without any
+attention guidance, or saliency objectives [9,10]. The second enlarges the            ﬁeld labels, and is any apparent gain an artefact of its larger inputs?
+training distribution with heavy, ﬁeld-simulating augmentation so that                (ii) If it transfers, why? What property of the representation is responsible,
+laboratory-speciﬁc cues become less reliable [11]. The third treats the               and can it be measured? (iii) For deployment, how should the backbone
+problem as a distribution shift to be corrected during training or at test            be adapted, and how much of its transfer beneﬁt can an edge-sized
+time through unsupervised domain adaptation, domain generalization,                   student retain? Our answers are, in brief, that frozen transfer works
+or test-time adaptation [5,12–15]. Empirically, however, these interven-              and taxonomic retention explains why (with shape-reliance as a coarser
+tions have closed only a small part of the gap. Background removal,                   correlate). For deployment, the backbone should not be adapted, while
+aggressive augmentation, and test-time adaptation each tend to move                   distillation should be treated as a secondary study whose gains are
+cross-dataset accuracy by no more than a few points, and several trade                dataset-dependent.
+robustness to one distribution shift for fragility to another [10,11,14,16].
+    The persistently limited returns of attacking the background suggest              Contributions. We make the following contributions, each veriﬁed over
+that the background pixels are a symptom rather than the cause: the                   multiple seeds with ﬁle-level reproducibility.
+bottleneck is the representation a laboratory-trained network learns, which
+entangles the disease signal with laboratory-speciﬁc texture and context.             1. A frozen-foundation-feature recipe that improves PlantDoc accu-
+We therefore reframe the question: rather than repairing a representation                racy by 23.4 pp over EﬃcientNet-B0: a frozen DINOv2 linear probe
+specialized on laboratory images, we ask whether one that was never                      reaches 51.1 ± 0.7% using no ﬁeld data (Section 4.1), a separation
+specialized to them is already robust enough to transfer.                                conﬁrmed by formal hypothesis tests (exact per-image McNemar
+    Self-supervised foundation models [17] oﬀer a natural candidate:                     𝑝 < 10−7 ; Sections 3.7 and 4.1). We rule out input resolution as the
+trained on web-scale image collections without human annotation rather                   driver with a matched-224 px control (+20.6 pp).
+than for one labeled task, their features transfer broadly. DINOv2 [18]               2. A quantitative explanatory analysis: on both ﬁeld datasets the lab-
+is a prominent example: a vision transformer [19] trained by self-                       to-ﬁeld gap is a taxonomic-retention gap, not a disease-discrimination
+distillation [20] on 142M curated images, with no task labels at any                     gap. An exact decomposition 𝐴27 = 𝜌 ⋅ 𝐴restr∣ret (Section 4.5) reveals
+
+                                                                                  2
+T.A. Nguyen et al.                                                                                                        Smart Agricultural Technology 15 (2026) 102531
+
+
+   that the foundation features keep ﬁeld leaves with their crop (𝜌=92%             are strong and distil well. Their evaluation, however, is in-distribution
+   for DINOv2) while pure CNNs scatter them across crops (𝜌≈21–34%).                (per-dataset cross-validation): it measures how discriminative DINOv2
+   On retained leaves, the observed within-taxon disease accuracy is                features are within each dataset, not how they survive a domain shift. We
+   66–75% for the conventional and hybrid models, compared with 63%                 study the complementary and, for ﬁeld deployment, decisive question of
+   for DINOv2. Retention orders the architectures monotonically. The                the laboratory-to-ﬁeld shift, training on lab PlantVillage and testing on
+   shape-reliance index of Section 4.2 serves only as a coarse, tier-level          ﬁeld PlantDoc and Plant Pathology 2021. This reaches a conclusion an
+   diagnostic.                                                                      in-distribution benchmark cannot reveal: under such a shift, adapting the
+3. A practical adaptation recipe: do not adapt the backbone. Full                   backbone by LoRA or full ﬁne-tuning hurts rather than helps (Section 4.3),
+   ﬁne-tuning collapses cross-domain accuracy (50.6→29.4%); low-rank                so the operative recipe is to freeze. We add the taxonomic-retention
+   adaptation and weight-space interpolation do not beat freezing (Sec-             account of why the foundation features transfer (Section 4.5) and an
+   tion 4.3).                                                                       honest, multi-seed full-label-space (full-27) analysis (Section 4.4), neither
+4. A distillation path toward edge deployment, with measured de-                    of which appears in prior agricultural foundation-model studies. Our
+   ployment cost of 33 ms per image on a laptop-class CPU and a 15 MiB              contribution is therefore not "DINOv2 works for plant images" (already
+   fp32 weight footprint (Section 4.7): a 4 M-parameter convolutional               known) but a mechanism-grounded, domain-shift recipe that corrects
+   student improves PlantDoc transfer. On PP2021, TIFD improves full-               the adaptation guidance for ﬁeld deployment.
+   27 accuracy over plain distillation, but its mean remains close to the
+   highly variable undistilled baseline and disease discrimination does             3. Materials and methods
+   not improve (Section 4.7).
+                                                                                    3.1. Datasets and joint label space
+    The recipe is summarized in Fig. 1, and the full protocol is speciﬁed in
+Section 3 to support replication. The remainder of the paper reviews re-                Our experimental design is built around a single, deliberate distribu-
+lated work (Section 2), details the materials and methods (Section 3), and          tion shift: train on laboratory images, test on ﬁeld images. The source
+reports the results (Section 4): the headline and its resolution control, the       domain is PlantVillage [1], whose 54 306 leaves are photographed indi-
+shape-reliance diagnostic, the adaptation study, the second-dataset repli-          vidually against a homogeneous laboratory background under controlled
+cation, the retention decomposition, a failure analysis, the distilled edge         lighting; the target domain is PlantDoc [4], whose images are real leaves
+model, and controlled negatives. Sections 5 and 6 close with discussion,            captured in the ﬁeld, with cluttered natural backgrounds, uncontrolled
+limitations and conclusions.                                                        illumination, and wide variation in scale, pose and image quality. This
+                                                                                    pairing has become the canonical testbed for laboratory-to-ﬁeld gener-
+2. Related work                                                                     alisation in plant pathology precisely because the two datasets share a
+                                                                                    disease vocabulary while diﬀering sharply in nuisance factors.
+Laboratory-to-ﬁeld plant-disease recognition. The collapse of PlantVillage-             To make the two label sets directly comparable we restrict PlantVil-
+trained models on ﬁeld imagery is well documented [4–6]. Proposed                   lage to the 27 crop–disease classes it shares with PlantDoc (36 866 images).
+remedies fall into three groups: background suppression and attention               PlantVillage’s native 38 classes are mapped onto PlantDoc’s naming
+guidance, motivated by the background-bias hypothesis [9,10]; heavy                 through a ﬁxed normalization, and the joint label space is taken to
+or ﬁeld-simulating augmentation [11]; and unsupervised domain adap-                 be the alphabetically sorted 27-class intersection; samples whose class
+tation, domain generalization, or test-time adaptation [5,12–15]. These             falls outside this intersection are skipped at load time, so the model is
+give modest cross-dataset gains and can trade one robustness axis for an-           trained and evaluated on one consistent label space and no post-hoc
+other. Recent work has begun to apply vision transformers to in-the-wild            logit masking is needed. We split the PlantVillage subset 80∕10∕10 into
+plant disease [22]; we go further: a frozen, self-supervised transformer,           train/validation/test, stratiﬁed per class, using a per-seed partition: a
+with only a linear probe, improves PlantDoc accuracy by 23.4 pp over                given seed produces one and the same (train, validation, test) tuple for
+EﬃcientNet-B0 under the laboratory-to-ﬁeld shift.                                   every conﬁguration, so all within-seed comparisons are exactly paired
+                                                                                    and no diﬀerence between methods can be attributed to a diﬀerent data
+Shortcut learning and shape vs. texture bias. Deep networks exploit spuri-          split. The PlantDoc test split (236 images, 27 classes) is used unchanged
+ous shortcuts that fail under distribution shift [7,8]. A central instance          as the primary cross-dataset evaluation set and never participates in
+is texture bias: ImageNet-trained CNNs classify largely by texture, and             training or model selection.
+increasing shape bias improves robustness [21]. We make this concrete                   As a second, fully independent ﬁeld set we use Plant Pathology 2021,
+for plant disease by measuring a shape-reliance index for each backbone             the FGVC8 apple foliar-disease challenge that extends the orchard im-
+as a coarse diagnostic, and, more quantitatively, by an exact taxonomic-            agery of Thapa et al. [32]. The original annotations are multi-label; under
+retention decomposition of the ﬁeld error (Section 4.5).                            a conservative single-label mapping that retains only unambiguous cases
+                                                                                    we keep 11 310 ﬁeld apple images falling into three of the 27 classes
+Foundation models and adaptation. Self-supervised foundation mod-                   (apple scab, cedar-apple rust, and healthy). Because every retained image
+els [17,18,20] and vision-language models [23–25] provide transfer-                 belongs to the apple taxon, this set lets us probe cross-crop behavior
+able features. How to adapt them matters: Kumar et al. [26] show that               cleanly: we report an full-27 metric, in which predictions range over
+ﬁne-tuning can distort pretrained features and under-perform out-of-                the full 27-class space so that confusing an apple leaf for another crop
+distribution relative to linear probing; low-rank adaptation [27] and               is penalized, and a restricted three-way metric, in which the decision
+weight-space interpolation [28] are lighter alternatives. Our adaptation            is conﬁned to the three apple classes and therefore measures disease
+study (Section 4.3) conﬁrms, in the plant-disease setting, that the frozen          discrimination in isolation. The contrast between the two metrics is what
+probe is the robust operating point. For deployment we use knowledge                later lets us separate cross-crop confusion from within-crop disease errors.
+distillation [29,30] to compress the frozen teacher into an edge-sized              A note on terminology: throughout the paper, “full-27” denotes closed-set
+CNN.                                                                                prediction over the full 27-class joint label space, in which mis-assigning
+                                                                                    the crop is possible. This is cross-domain closed-set classiﬁcation with
+Foundation models in agriculture, and how this work diﬀers. Closest to ours,        full-label-space cross-crop confusion. It is not open-world recognition
+Espejo-Garcia et al. [31] benchmark DINOv2 against ImageNet backbones               in the technical sense of detecting and incrementally learning unknown
+across four agricultural datasets, compare linear probing with full and             classes [33], and no unknown-class rejection is performed. We accord-
+LoRA ﬁne-tuning, and distil DINOv2 features into MobileNetV3 for edge               ingly avoid the term “open-world” and reserve “full-27” for the metric just
+devices; they report, as we also ﬁnd, that frozen features probed linearly          deﬁned. All images are pre-processed identically: resized so the shorter
+
+                                                                                3
+T.A. Nguyen et al.                                                                                                      Smart Agricultural Technology 15 (2026) 102531
+
+
+side is 1.15× the target resolution, center-cropped to the target (224 or          and a phase spectrum, which carries most global shape. From each test
+518 px), converted to tensors, and normalized with ImageNet statistics             image we construct two counterfactual views. A shape-only view pre-
+(mean (0.485, 0.456, 0.406), standard deviation (0.229, 0.224, 0.225)); the        serves the phase while ﬂattening the amplitude, retaining object shape
+batch size is 32 throughout.                                                       but stripping texture; a texture-only view preserves the amplitude while
+                                                                                   scrambling the phase, retaining texture statistics but destroying coherent
+3.2. Frozen foundation-feature probe                                               shape. Letting 𝑎shape and 𝑎texture be a model’s in-domain accuracies on
+                                                                                   the two views, we deﬁne the shape-reliance index
+    Our headline model treats a self-supervised DINOv2 [18] backbone                             𝑎shape
+(ViT-B/14) as a ﬁxed feature extractor: its weights are frozen and never           SRI =                      ∈ [0, 1],                                   (1)
+                                                                                            𝑎shape + 𝑎texture
+updated. At the time this study was initiated, DINOv2 was among the
+strongest widely available fully self-supervised (label- and text-free)            where SRI=1 denotes a purely shape-driven model and SRI=0 a purely
+foundation models; Section 5 details this choice and its alternatives.             texture-driven one. Concretely, the shape-only view keeps the per-
+The DINOv2 feature is the backbone’s class token (the timm model with              channel Fourier phase and replaces the amplitude spectrum with its
+num_classes=0 and token pooling, 768-dimensional for ViT-B). For                   spatial mean magnitude, while the texture-only view keeps the amplitude
+each image we ﬁt an 𝓁2 -regularized multinomial logistic-regression head           and replaces the phase with values drawn uniformly from [−𝜋, 𝜋] (the
+(scikit-learn, lbfgs solver, up to 3000 iterations) on the PlantVillage            DC term is preserved); both are inverse-transformed back to image space.
+training features. The inverse-regularization strength is ﬁxed a priori            We compute the index in-domain, on PlantVillage, so that it reﬂects how
+at 𝐶=1.0 and is not tuned on any ﬁeld data. As stated in Section 1, the            a competent model reaches its decisions rather than confounding the
+protocol is therefore leakage-free on the target domain by construction.           mechanism with the diﬃculty of the ﬁeld shift.
+A linear probe is the appropriate instrument here for two reasons. First,
+it measures how linearly separable the disease classes already are in the          3.5. Adaptation variants
+frozen feature space, isolating representation quality from the capacity of
+the classiﬁcation head. Second, by keeping the head trivial it removes the             To ask how much the backbone should be adapted, we evaluate a
+most common confound in cross-dataset comparisons, namely a powerful               controlled ladder of four adaptation levels on the DINOv2 backbone, all at
+head compensating for a weak backbone. To separate the contributions               a matched 224 px input so that resolution is held ﬁxed and only the degree
+of model capacity and input resolution, we sweep both backbone size                of adaptation varies: (i) a frozen backbone with a linear head; (ii) low-rank
+(ViT-S and ViT-B) and input resolution (224 and 518 px).                           adaptation (LoRA) [27], which injects trainable low-rank update matrices
+                                                                                   into the backbone while keeping the original weights ﬁxed; (iii) full ﬁne-
+3.3. Baselines                                                                     tuning, in which all backbone parameters are updated; and (iv) weight-
+                                                                                   space interpolation (WiSE-FT) [28] between the frozen and fully ﬁne-
+    We compare against three conventional backbones chosen to span                 tuned solutions, 𝜃(𝛼) = (1 − 𝛼) 𝜃frozen + 𝛼 𝜃ft , swept over 𝛼 ∈ [0, 1]. So that
+the design space we study: two pure convolutional networks of diﬀerent             this ladder isolates the eﬀect of the backbone alone, all four levels share
+families, EﬃcientNet-B0 [34] and MobileNetV3-Small [35], and one                   the same SGD-trained classiﬁcation head and augmentation pipeline (see
+convolution–transformer hybrid, MobileViT-S [36]. All three are trained            Section 4.3) and diﬀer only in how, and how much, the backbone is
+conventionally on PlantVillage end-to-end with an identical recipe so              updated. In detail, LoRA uses rank 𝑟=8 and scaling factor 16 (eﬀective
+that no baseline is disadvantaged by under-training. All baselines use             scale 16∕𝑟=2), with the low-rank update zero-initialised and no dropout,
+AdamW [37] (learning rate 3 × 10−4 , weight decay 10−4 ) with a cosine             injected into the attention qkv and proj linear layers and trained at
+schedule (2 warm-up epochs, minimum learning rate 10−6 ), label smooth-            learning rate 10−4 . Full ﬁne-tuning unfreezes all backbone weights at
+ing 0.05, batch size 32, and early stopping on validation macro-F1 (pa-            a low learning rate (3 × 10−5 , 10 epochs with 1 warm-up epoch). The
+tience 5); the convolutional and hybrid baselines train for 15 epochs and          WiSE-FT coeﬃcient is swept over the grid 𝛼 ∈ {0, 0.1, … , 1.0}.
+the DINOv2 linear head for 10. The ‘standard’ training augmentation is
+resize 1.15×, random-resized-crop (scale 0.7–1.0), horizontal ﬂip, rota-           3.6. Deployment by distillation
+tion ±15◦ , and color jitter (brightness, contrast and saturation 0.2); all
+baselines use a 224 px input, matching the DINOv2 control. Training the                For deployment we compress the frozen DINOv2-B teacher (86.6 M
+full network rather than only a head is the strongest fair setting for these       parameters) into an EﬃcientNet-B0 student (∼ 4 M parameters) [29].
+models, and the one practitioners actually use, so any gap to the frozen           Against plain logit distillation we evaluate two shape-aware objec-
+probe is not an artefact of withholding capacity from the baselines.               tives designed to transfer the teacher’s shape reliance, not merely
+    To place the foundation result in a broader context we add two further         its predictions. Texture-invariant feature distillation (TIFD) augments
+frozen-feature comparators, both probed with the identical linear-probe            logit distillation with feature-level matching that uses the shape-only
+protocol of Section 3.2: SigLIP [24], a strong general vision-language             (texture-suppressed) view of Section 3.4 to push the student toward
+model, and BioCLIP [25], a domain-matched vision-language model                    texture-invariant features; shape-consistent distillation (SCD) instead
+pretrained on biological imagery. BioCLIP additionally admits a zero-              enforces the same consistency at the logit level rather than in feature
+shot, text-anchored classiﬁer in which each class is rendered as a prompt          space. In detail, the student is initialised from ImageNet, and the train-
+of the form “a photo of a healthy {crop} leaf” or “a photo of a/an                 ing objective is 𝛽 CE(student, 𝑦) + (1−𝛽) distil with 𝛽=0.5 and softmax
+{crop} leaf with {disease}” and an image is assigned the class whose               temperature 𝑇 =4, where the base distillation term is the Hinton loss
+                                                                                      (                              )
+text embedding is most similar; we include it as a no-training reference           KL 𝜎(teacher∕𝑇 ) ‖ 𝜎(student∕𝑇 ) 𝑇 2 with the teacher detached. TIFD
+point. The convolutional, hybrid and DINOv2 models are implemented                 adds, at the pooled-feature level, an MSE alignment of the (projected)
+with timm [38]; the vision-language models use their oﬃcial released               student feature to the teacher feature, plus a texture-invariance MSE
+checkpoints.                                                                       between the student features of the normal and shape-only views (weight
+                                                                                   1.0). SCD instead adds, at the logit level, a second KL term that matches
+3.4. Shape-reliance index                                                          the teacher on the shape-only view (weight 𝜆=1; 𝜆=0 recovers plain-
+                                                                                   KD). A contrastive feature variant (CRD) [30] was also evaluated, but
+    To quantify how far a model’s decisions rest on global shape ver-              only on a single seed, so we exclude it from the multi-seed comparison.
+sus local texture, we adopt the Fourier-based probe established in the             All variants share the same teacher, training data, student architecture
+shape/texture literature [21]. The discrete Fourier transform of an image          and random seeds, and diﬀer only in the distillation objective, so any
+factorises it into an amplitude spectrum, which carries most local texture,        diﬀerence between them is attributable to that objective alone.
+
+                                                                               4
+T.A. Nguyen et al.                                                                                                      Smart Agricultural Technology 15 (2026) 102531
+
+
+3.7. Metrics and statistics                                                                 Table 1
+                                                                                            Frozen-feature linear probes on PlantDoc (ﬁeld). Compare
+    We report top-1 accuracy together with macro-F1, the unweighted                         within a resolution tier. DINOv2 leads both tiers; the domain-
+                                                                                            matched biology VLM (BioCLIP) is weakest. DINOv2 and VLM
+mean of per-class F1 scores; macro-F1 is emphasised wherever the class
+                                                                                            probes are 3-seed; the zero-shot row is single-seed.
+distribution is imbalanced, because it weights rare classes equally with
+common ones and therefore exposes failures that top-1 accuracy can mask.                      Foundation backbone               res     acc     macro-F1
+Unless noted, multi-seed results are summarised by the mean and sample                        DINOv2-B (self-sup.)              518     51.1    49.5
+standard deviation (𝑛−1) over the seeds {42, 7, 1337}; the convolutional                      SigLIP ViT-B/16 (VLM)             384     48.4    44.8
+baselines, whose full-27 behaviour proved highly seed-sensitive, are                          DINOv2-B (self-sup.)              224     48.3    45.5
+                                                                                              BioCLIP ViT-B/16 (biology VLM)    224     41.2    37.6
+additionally run on four further seeds ({0, 21, 777, 2024}, 𝑛=7) so that
+                                                                                              BioCLIP zero-shot (no training)   224     34.3    32.5
+their variability is faithfully characterised rather than understated. The
+headline PlantDoc result additionally carries a 95% percentile bootstrap
+conﬁdence interval obtained from 5000 resamples of the 236-image test
+set, which is appropriate given the small size of that set.
+    Beyond descriptive uncertainty, we also test model diﬀerences for-
+mally. For model pairs evaluated at matched resolution, both classiﬁers
+are applied to the same ﬁxed 236-image PlantDoc test set. We therefore
+treat the exact binomial McNemar test on paired per-image correctness
+outcomes as the primary inferential comparison, because it directly tests
+diﬀerences between two classiﬁers evaluated on the same observations.
+To assess whether the direction of these diﬀerences is consistent across
+stochastic training runs, we additionally report seed-level sensitivity
+analyses. These comprise Welch’s unequal-variance 𝑡-test and the ex-
+act Mann–Whitney 𝑈 test across available runs and, where the same
+seeds are shared by both models, a paired 𝑡-test over the three matched
+seeds. Because these seed-level analyses are based on a small number
+of stochastic runs, they are interpreted as complementary evidence of
+cross-run consistency rather than as the primary inferential evidence. All
+tests are two-sided. McNemar tests use the exact binomial distribution,
+Mann–Whitney tests use the exact 𝑈 distribution, and Welch and paired
+comparisons use their corresponding 𝑡 distributions.
+    Every number plotted in a ﬁgure is read directly from the correspond-
+ing result ﬁle rather than transcribed by hand, so the manuscript and
+the underlying results cannot silently drift apart.
+
+4. Results
+
+4.1. Frozen foundation features improve laboratory-to-ﬁeld transfer
+
+    A frozen DINOv2 linear probe reaches 51.1 ± 0.7% accuracy (macro-F1
+49.5) on PlantDoc, with a 95% bootstrap conﬁdence interval of 45.3–58.1
+(wide because PlantDoc has only 236 images). Against fully trained base-
+lines (EﬃcientNet-B0 27.7%, MobileViT 30.0%, MobileNetV3 26.0%, all                Fig. 2. Frozen foundation features improve laboratory-to-ﬁeld transfer,
+𝑛=7, trained and evaluated at 224 px), this is +23.4 pp over EﬃcientNet-           and shape-reliance coarsely tracks the improvement. (a) PlantDoc accuracy:
+                                                                                   prior CNN/hybrid baselines (grey), vision-language probes (light blue) and the
+B0 and +21.2 pp over the best conventional baseline, with only a linear
+                                                                                   frozen DINOv2 probe (dark blue, error bar = 3-seed s.d.). (b) Field accuracy
+probe and no ﬁeld data (Fig. 2a). The eﬀect holds at the conﬁdence-
+                                                                                   versus shape-reliance index across architectures; the foundation transformer is
+interval lower bound (45.3 ≫ 30.0).                                                far more shape-driven and far more robust (𝑛=4 architectures; shape-reliance
+                                                                                   values are 3-seed means). (For interpretation of the references to colour in this
+The separation is statistically decisive. Across seeds, DINOv2 (518 px, 𝑛=3)       ﬁgure legend, the reader is referred to the web version of this article.)
+versus EﬃcientNet-B0 (𝑛=7) gives Welch 𝑡(7.7)=25.8, 𝑝=8.8 × 10−9 , and
+the exact Mann–Whitney test gives 𝑝=0.017, the smallest value attainable
+at these sample sizes, i.e. complete separation of the two seed distribu-          𝑡(2)=11.9, 𝑝=0.007), and the extra 518 px adds only +2.8 pp (Fig. 4b). The
+tions (versus MobileViT: 𝑝=1.5 × 10−8 and 0.017; versus MobileNetV3:               advantage is a property of the learned features, not of the input size.
+𝑝=3.9 × 10−10 and 0.017). A paired comparison over the three seeds shared
+by all models, which reuse identical data partitions, gives 𝑡(2)=11.9,
+𝑝=0.007. Because per-seed tests leave few degrees of freedom, we also              Foundation-model comparison. Among frozen-feature probes (Table 1),
+compare prediction-by-prediction: at matched 224 px the frozen probe               DINOv2 leads at matched resolution: at 224 px it beats BioCLIP (48.3 vs.
+and EﬃcientNet-B0 see the same 236 ﬁeld images, and the probe corrects             41.2), and at its headline resolution it beats SigLIP (51.1 vs. 48.4). Notably
+64–72 of the CNN’s errors per seed while introducing only 16–18 new                the domain-matched biology model BioCLIP is the weakest foundation
+ones, giving exact McNemar 𝑝<10−7 for every seed. The same conclusion              model on this ﬁne-grained 27-way task, and its zero-shot variant (34.3%,
+therefore follows from seed-level and from image-level tests.                      no laboratory training at all) is domain-robust but weak; self-supervised
+                                                                                   DINOv2, not task-speciﬁc pretraining, gives the best features here. A
+The gain is not resolution. Because DINOv2 can ingest a larger 518 px              t-SNE projection of the frozen DINOv2 features versus a trained CNN’s
+input than the 224 px CNNs, one might suspect a resolution artefact. It is         features on the same PlantDoc images (Fig. 9) shows the foundation
+not: at the same 224 px input as the baselines, DINOv2 still scores 48.3%          features separating disease classes under the ﬁeld shift where the CNN
+versus EﬃcientNet-B0’s 27.7%, a +20.6 pp gap (paired over shared seeds:            features do not.
+
+                                                                               5
+T.A. Nguyen et al.                                                                                                           Smart Agricultural Technology 15 (2026) 102531
+
+
+
+
+Fig. 3. Shape-reliance diagnostic on one PlantVillage leaf for a representative seed. The displayed accuracies are seed-speciﬁc, whereas Table 2 reports the three-seed
+mean SRI. DINOv2 retains substantial accuracy on the shape-only (phase) image but collapses on the texture-only (amplitude) image, indicating strong reliance on
+shape rather than texture.
+
+
+            Table 2                                                                             Table 3
+            Shape-reliance index (SRI, 3-seed mean±s.d.) and ﬁeld ac-                           Adaptation–robustness trade-oﬀ on DINOv2-B at 224 px
+            curacy. A two-tier gap separates the foundation transformer                         (3 seeds). More backbone adaptation → higher in-domain,
+            from all conventional backbones; within the conventional                            lower cross-domain.
+            tier SRI does not track robustness (Spearman correlation
+                                                                                                   Variant          in-domain PV     PlantDoc (OOD)      SRI
+            of 0.40 over the four architectures).
+                                                                                                   frozen linear    98.7             50.6±1.5            0.98
+               Model                  shape-reliance (SRI)   PlantDoc                              LoRA             99.8             46.8±2.9            0.85
+               EﬃcientNet-B0 (CNN)    0.74±0.08              27.7                                  full ﬁne-tune    99.8             29.4±5.5            0.82
+               MobileNetV3 (CNN)      0.79±0.08              26.0
+               MobileViT (hybrid)     0.74±0.04              30.0
+               DINOv2 (found. ViT)    0.98±0.01              51.1
+                                                                                      the frozen backbone is identical in both, and at 224 px this in-pipeline
+                                                                                      head scores 50.6% on PlantDoc versus 48.3% for the headline probe, a
+                                                                                      small head-ﬁtting diﬀerence rather than a backbone diﬀerence.1 Table 3
+4.2. A coarse tier-level diagnostic: shape-reliance separates foundation from         and Fig. 4a then show a clear adaptation–robustness trade-oﬀ (3 seeds).
+conventional features                                                                 Increasing adaptation raises in-domain accuracy but lowers cross-domain
+                                                                                      accuracy: the frozen probe is best out-of-distribution (50.6 ± 1.5%), LoRA
+    The shape-reliance index (Table 2, 3 seeds) reveals a clear two-tier pat-         is intermediate (46.8 ± 2.9%), and full ﬁne-tuning collapses to 29.4 ± 5.5%,
+tern: the foundation transformer is far more shape-driven (SRI=0.98) than             the linear-probe-then-ﬁne-tune distortion reported by Kumar et al. [26]
+every convolutional or hybrid baseline (0.74–0.79), and far more robust.              (frozen vs. full ﬁne-tuning, paired across the three shared seeds: 𝑡(2)=9.1,
+We emphasise at the outset that the index is a descriptive, architecture-             𝑝=0.012). Shape-reliance moves with the same ordering on the mean
+tier diagnostic, not the quantitative explanatory analysis of this paper;             (0.98>0.85>0.82), consistent with the diagnostic, although the adaptation-
+that role is played by the taxonomic-retention decomposition of Sec-                  level signal is compressed and noisier than the cross-architecture one and
+tion 4.5, which orders all models and localises where the ﬁeld error                  is best read as directional. Weight-space interpolation gives no robustness
+arises. We are deliberately careful not to over-read the within-tier order-           gain over freezing: the best interpolation point is statistically tied with
+ing. Among the three conventional backbones the index does not track                  𝛼=0 (frozen) and accuracy collapses as 𝛼 increases. For completeness,
+ﬁeld accuracy. MobileNetV3 has the highest conventional SRI (0.79)                    freezing’s advantage over LoRA (3.8 pp on the mean) is directional rather
+yet the lowest robustness (26.0%), while MobileViT is the most robust                 than signiﬁcant at 𝑛=3 (𝑝=0.26); what the data establish decisively is
+(30.0%) at the lowest SRI (0.74), so the Spearman rank correlation over               that full ﬁne-tuning is harmful. The practical recipe is therefore to keep
+the four architectures is only 0.40. The robust, interpretable signal is the          the backbone frozen, or at most to adapt it through low-rank updates;
+architecture-class gap: conventional backbones cluster at SRI ≈ 0.74–0.79             never to ﬁne-tune it fully on laboratory data.
+while the foundation transformer sits far above at 0.98 (Fig. 2b), consis-
+tent with the established link between shape bias and out-of-distribution             4.4. The foundation-versus-conventional gap replicates on a second ﬁeld
+robustness [21]. Fig. 3 illustrates this on a single leaf: DINOv2 retains             dataset
+46% accuracy from the shape-only (phase) image but collapses to 0% on
+the texture-only (amplitude) image, i.e. it reads shape, not texture.                    On Plant Pathology 2021 (Table 4, 3 seeds) a clear two-tier gap
+                                                                                      separates shape-biased models (MobileViT, DINOv2: 45–58% full-27 ac-
+4.3. Adapting the backbone hurts; keep it frozen
+                                                                                        1
+                                                                                          The headline (Section 4.1) reports the 𝓁2 -regularized logistic-regression probe
+   How much should the backbone be adapted? To compare adaptation                     (no augmentation), which provides the simplest and cleanest read-out of the
+levels on an equal footing, this study trains the linear head end-to-                 frozen representation; the adaptation study reports the SGD-trained head so
+end with the same augmentation pipeline used by LoRA and full ﬁne-                    that frozen, LoRA, and full ﬁne-tuning diﬀer only in how much the backbone is
+tuning, rather than the closed-form scikit-learn probe of the headline;               updated.
+
+                                                                                  6
+T.A. Nguyen et al.                                                                                                                  Smart Agricultural Technology 15 (2026) 102531
+
+
+                                                                                                     Table 5
+                                                                                                     Taxonomic-retention decomposition on plant Pathology
+                                                                                                     2021 (Eq. (3), 3-seed mean±s.d.; the identity holds exactly
+                                                                                                     for every seed). The full-27 gap is a retention (𝜌) gap:
+                                                                                                     shape-biased models keep apple leaves in the apple taxon,
+                                                                                                     pure CNNs do not, while within-taxon disease accuracy
+                                                                                                     𝐴restr∣ret ranges from 63–75% and is lowest for DINOv2. Each
+                                                                                                     column is an independent 3-seed mean, so 𝐴27 need not
+                                                                                                     equal the product of the 𝜌 and 𝐴restr∣ret means; the identity
+                                                                                                     Eq. (3) holds exactly seed by seed.
+                                                                                                        Model                       𝐴27      𝜌 (retention)   𝐴restr∣ret
+
+                                                                                                        DINOv2 (found.)             58.2     92.1±1.2        63.1
+                                                                                                        MobileViT (hybrid)          44.5     60.0±9.1        74.8
+                                                                                                        EﬃcientNet-B0 (CNN)         24.2     34.5±23.7       73.8
+                                                                                                        MobileNetV3 (CNN)           13.6     20.6±4.3        66.1
+
+
+
+                                                                                           4.5. Why the cross-crop gap exists: a taxonomic-retention decomposition
+
+                                                                                                Section 4.2 located the foundation advantage qualitatively in shape-
+                                                                                           reliance, but the shape-reliance index does not cleanly rank the models.
+                                                                                           The full-27 result of Table 4 admits a sharper, quantitative explanation.
+                                                                                           For a ﬁeld image whose true class 𝑦 lies in the apple taxon 𝐶apple (the three
+                                                                                           apple classes), with the closed-world prediction 𝑦̂ = arg max𝑗∈{1,…,27} , the
+                                                                                           following identity holds pointwise, because whenever 𝑦̂ ∈ 𝐶apple the
+                                                                                           global argmax coincides with the argmax restricted to 𝐶apple :
+                                                                                                                          [                              ]
+                                                                                           𝟏[𝑦̂ = 𝑦] = 𝟏[𝑦̂ ∈ 𝐶apple ] ⋅ 𝟏 arg max𝑗∈𝐶apple = 𝑦 .                     (2)
+                                                                                                         ⏟⏞⏞⏞⏞⏞⏟⏞⏞⏞⏞⏞⏟    ⏟⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏟⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏞⏟
+                                                                                                      kept in the right crop right disease within the crop
+
+                                                                                           Averaging Eq. (2) over the 𝑁 ﬁeld images yields an exact decomposition
+Fig. 4. Keep the backbone frozen. (a) As backbone adaptation increases
+                                                                                           of full-27 accuracy:
+                                                                                                                        ∑
+(frozen→LoRA→full ﬁne-tune), in-domain accuracy rises but cross-domain accu-               𝐴27 = 𝜌 ⋅ 𝐴restr∣ret , 𝜌 = 𝑁1 𝑖 𝟏[𝑦̂𝑖 ∈ 𝐶apple ],                  (3)
+racy falls, collapsing under full ﬁne-tuning. (b) PlantDoc accuracy versus DINOv2
+size/resolution; the ﬁeld gain is present already at 224 px, ruling out a resolution       where 𝜌 is the taxonomic retention (the fraction of apple images the model
+artefact.                                                                                  keeps in the apple taxon rather than confusing for another crop) and
+                                                                                           𝐴restr∣ret is the within-taxon disease accuracy on the retained images. We
+      Table 4                                                                              veriﬁed Eq. (3) holds to numerical precision for every model (identity
+      Second ﬁeld set (Plant Pathology 2021, 11 310 apple images, 3-seed
+                                                                                           gap < 10−3 ).
+      mean±s.d.). Shape-biased models (MobileViT, DINOv2) beat pure
+                                                                                               Table 5 separates the two factors, and the message is clear: the full-27
+      CNNs on both metrics (tier separation, metric-independent); the
+      DINOv2-vs-MobileViT order is metric-dependent. EﬃcientNet-B0                         gap is almost entirely a retention gap, not a disease-discrimination gap.
+      full-27 is highly seed-variable.                                                     The foundation model keeps 92% of apple images in the apple taxon,
+                                                                                           whereas the pure CNNs keep only 21–34% and mis-route the rest to other
+         Model                   full-27 acc   full-27 F1   restricted-3 acc
+                                                                                           crops. Yet on the images they do retain, the observed within-taxon ac-
+         DINOv2 frozen           58.2±2.7      44.1±2.4     61.9±3.5                       curacy is 66–75% for the convolutional and hybrid models versus 63%
+         MobileViT (hybrid)      44.5±3.3      49.1±4.2     67.0±4.7                       for DINOv2. The foundation model is in fact the weakest disease dis-
+         MobileNetV3 (CNN)       13.6±2.3      17.5±2.5     60.2±2.2
+         EﬃcientNet-B0 (CNN)     24.2±14.5     25.5±9.6     58.0±2.2
+                                                                                           criminator and wins the full-label-space setting purely through retention.
+                                                                                           The conventional networks have not forgotten how to tell apple diseases
+                                                                                           apart. They simply send most apple leaves to the wrong crop ﬁrst. Taxo-
+curacy) from pure CNNs (MobileNetV3 14%, EﬃcientNet-B0 24%), be-                           nomic retention is also a cleaner separator than the shape-reliance index
+cause the CNNs more often texture-confuse a ﬁeld apple leaf for another                    of Section 4.2, ordering the architecture tiers monotonically (foundation
+crop. We deliberately correct an over-statement that a single seed would                   92% ≫ hybrid 60% ≫ CNN 21–34%), and is visualised in Fig. 5. Adapting
+have invited: the CNNs do not collapse to near-zero (EﬃcientNet-B0                         the backbone lowers retention as well, though far less dramatically than
+ranges 9–38% across seeds, mean 24%), but they are consistently and                        changing architecture does (𝜌 falls from 92% when frozen toward 81%
+substantially weaker than the shape-biased models on both accuracy                         under full ﬁne-tuning), so we read 𝜌 as the explanation for the architecture
+and macro-F1 (CNNs 18–25 F1 versus 44–49). This tier separation is the                     gap rather than a single account of every eﬀect.
+robust, metric-independent ﬁnding. The ﬁner DINOv2-versus-MobileViT                            The decomposition is not speciﬁc to the single-crop apple set. Apply-
+ordering is metric-dependent (DINOv2 leads on accuracy, 58 vs. 45, while                   ing the same identity at the crop level on the headline PlantDoc data,
+MobileViT leads on macro-F1, 49 vs. 44), so we do not claim the foun-                      where each ﬁeld leaf belongs to one of many crops and 𝜌 becomes the
+dation model is uniformly best on this set. On the restricted three-way                    fraction of leaves kept in the correct crop, reproduces the picture and
+apple-disease task all models are much closer (58–67%): the architec-                      again holds exactly for every seed. Crop retention separates the archi-
+ture gap is concentrated in the full-label-space setting where cross-crop                  tectures monotonically (DINOv2 79.5%, MobileViT 56%, EﬃcientNet-B0
+confusion is possible.                                                                     51%, MobileNetV3 46%; 3-seed) while within-crop disease accuracy stays
+
+
+
+
+                                                                                       7
+T.A. Nguyen et al.                                                                                                           Smart Agricultural Technology 15 (2026) 102531
+
+
+                                                                                          on a sister crop. The practical reading is that the remaining foundation-
+                                                                                          model errors are the classical ﬁne-grained pathology problem, no longer
+                                                                                          the gross taxonomic derailment that dominates the conventional CNNs.
+
+
+                                                                                          4.7. Deployment-oriented compression: distilling the frozen teacher into an
+                                                                                          edge-sized CNN
+
+                                                                                              As a secondary deployment-oriented engineering study, we distil the
+                                                                                          86.6 M-parameter frozen DINOv2 teacher, which is too heavy for a phone,
+                                                                                          into a 4 M-parameter EﬃcientNet-B0 student (Table 7, 3 seeds). Using
+                                                                                          the same three seeds for every row in Table 7, distillation improves
+                                                                                          PlantDoc accuracy from 29.0 ± 2.8% to 34.2–34.7%. This PlantDoc im-
+                                                                                          provement does not clearly replicate on Plant Pathology 2021 relative to
+                                                                                          the undistilled baseline. The undistilled baseline is highly seed-variable
+                                                                                          at 24.2 ± 14.5%, plain distillation scores 16.4 ± 4.2%, and TIFD and SCD
+                                                                                          score 26.7 ± 2.3% and 25.5 ± 6.8%, respectively. Therefore, no distillation
+                                                                                          variant shows a clear improvement over the undistilled baseline on this
+                                                                                          dataset. The observed PP2021 restricted three-way point estimates are
+                                                                                          58.0% for the undistilled baseline, 55.7% for plain distillation, 56.5% for
+                                                                                          TIFD and 55.8% for SCD. We therefore claim no improvement in dis-
+                                                                                          ease discrimination. The paired comparison supports one speciﬁc gain
+                                                                                          over plain distillation. On full-27, TIFD scores 26.7%, compared with
+                                                                                          16.4% for plain distillation, and leads on every seed, giving 𝑡(2)=5.7 and
+                                                                                          𝑝=0.029 (Fig. 8). This pattern is consistent with reduced cross-crop con-
+                                                                                          fusion rather than improved apple-disease discrimination. SCD scores
+                                                                                          25.5 ± 6.8% on full-27, with greater variability. The deployment message
+                                                                                          is therefore conservative: distillation improves PlantDoc, but it does
+                                                                                          not consistently improve PP2021 relative to no distillation. The texture-
+                                                                                          invariant objective provides a speciﬁc full-27 gain over plain distillation,
+                                                                                          not an accuracy breakthrough on the disease task itself. This compact
+Fig. 5. The full-label-space (cross-crop) ﬁeld gap is a taxonomic-retention               engineering study is secondary to the paper’s frozen-representation ﬁnd-
+gap. (a) Taxonomic retention 𝜌, the fraction of ﬁeld apple leaves a model keeps
+                                                                                          ings. The Pareto view of ﬁeld accuracy versus parameters (Fig. 7b) places
+within the apple taxon rather than confusing for another crop (3-seed mean±s.d.),
+                                                                                          the distilled 4 M student well above same-size CNNs and on the path
+fans the architectures out from ∼20% to 92%. (b) Within-taxon disease accuracy
+ranges from ∼63–75% and is lowest for DINOv2. The foundation model wins the
+                                                                                          toward the foundation models.
+full-label-space setting by keeping leaves in the right crop, not by discriminating
+diseases better.
+                                                                                          Measured deployment cost. Table 6 reports model size and measured
+                                                                                          single-image inference latency for every backbone in this study (PyTorch
+in a narrow band (55–64%). The lab-to-ﬁeld gap on both ﬁeld datasets is                   2.5.1, batch size 1, fp32, mean±s.d. over 30 runs after warm-up) on
+therefore, to ﬁrst order, a crop-retention gap. The foundation features                   laptop-class hardware: an Intel Core i7-10750H CPU and an NVIDIA
+keep a leaf with its crop, while the observed within-crop disease accuracy                GeForce RTX 2070 Max-Q GPU. The fp32 weight footprint is parameter
+remains in the 55–64% band across backbones.                                              storage (four bytes per parameter), not measured peak runtime RAM.
+                                                                                          The distilled student classiﬁes a leaf in 33 ms on the CPU alone (about 30
+                                                                                          images per second, comfortably interactive for single-leaf diagnosis) with
+4.6. Failure analysis                                                                     a 15 MiB fp32 weight footprint, versus 1.45 s and a 330 MiB fp32 weight
+                                                                                          footprint for its 518 px teacher: a 44× latency and 22× weight-footprint
+    Where exactly do the models fail? At matched 224 px the frozen                        reduction, which is what makes the distillation path practically relevant.
+probe and EﬃcientNet-B0 can be compared image by image on the 236                         We are transparent about scope: we did not benchmark dedicated edge
+PlantDoc test photographs, and their error proﬁles diﬀer in kind, not                     devices (Jetson, Raspberry Pi, phone NPUs) or power draw, and the
+only in count (3 seeds). EﬃcientNet-B0 errs on 161–174 images, and                        laptop CPU should be read as a proxy; EﬃcientNet-B0 and MobileNetV3
+68.8 ± 1.4% of those errors abandon the true crop entirely; the frozen                    are, however, standard mobile architectures with extensive published
+probe errs on 113–120 images, of which only 41.4 ± 3.7% are cross-crop                    edge benchmarks and mature int8/NPU tool-chain support, whereas
+(37.6–45.0% across seeds). The residual foundation-model error is there-                  serving the ViT-B teacher at 518 px is realistic only server-side.
+fore dominated by within-crop disease confusion, which is exactly what
+the retention decomposition of Section 4.5 predicts: the foundation fea-
+tures ﬁx the taxonomic part of the problem and inherit the (shared)                       4.8. What does not work
+disease-discrimination diﬃculty. Fig. 6 shows representative ﬁeld pho-
+tographs. When the foundation probe succeeds and the CNN fails (top                           For completeness we report controlled negative results. Inducing
+row), the CNN’s prediction is typically semantically distant: a visibly                   shape bias in a CNN by training tricks does not close the gap: texture-
+blighted tomato canopy or a grape leaf with black rot is read as a healthy                amplitude randomization and a shape-consistency regularizer each re-
+leaf of an unrelated crop. When the foundation probe also fails (bottom                   duced cross-dataset accuracy (−1.7 to −2.1 pp), and a mechanism-targeted
+row), its errors are near misses: two visually similar corn lesions con-                  shape-anchored ﬁne-tuning of the backbone never beat simply freezing or
+fused for one another; a pepper leaf carrying a single early bacterial-spot               LoRA. Robustness therefore appears to live in the pretrained representa-
+lesion read as healthy, a low-severity case that also foreshadows the                     tion and is best preserved (by freezing), not manufactured by lightweight
+early-detection limitation discussed in Section 5; and potato late blight                 training objectives, which is precisely why the frozen-foundation recipe
+assigned to tomato late blight, the same pathogen (Phytophthora infestans)                works.
+
+                                                                                      8
+T.A. Nguyen et al.                                                                                                               Smart Agricultural Technology 15 (2026) 102531
+
+
+
+
+Fig. 6. Failure cases at matched 224 px (frozen DINOv2 linear probe vs. EﬃcientNet-B0, seed 42; genuine ﬁeld photographs from PlantDoc). Top row: the dominant
+CNN failure mode is taxonomic. The leaf is sent to the wrong crop entirely, while the frozen foundation probe answers correctly. Bottom row: where the foundation
+probe also fails, the errors are semantically close: within-crop confusion of two similar corn lesions (left), a single early bacterial-spot lesion on pepper read as healthy
+(middle, a low-severity case), and potato late blight assigned to tomato late blight, the same pathogen on a sister crop (right).
+
+
+Table 6                                                                                        Table 7
+Measured single-image inference latency (batch 1, fp32, mean±s.d. over 30 runs                 EﬃcientNet-B0 baseline and distilled students evaluated with the
+after warm-up; PyTorch 2.5.1) on a laptop-class Intel Core i7-10750H CPU and                   same three seeds (42, 7 and 1337, mean±s.d.). Distillation improves
+NVIDIA RTX 2070 Max-Q GPU. The fp32 weight footprint is parameter storage                      PlantDoc accuracy. On PP2021 full-27, TIFD improves over plain
+(four bytes per parameter), not measured peak runtime RAM. The distilled 4 M                   distillation, while its mean remains close to the highly variable undis-
+student runs 44× faster on CPU than its 518 px teacher with a 22× smaller fp32                 tilled baseline. On restricted disease discrimination, the distilled
+weight footprint.                                                                              variants score 55.7–56.5%, compared with 58.0% for the undistilled
+                                                                                               baseline. No improvement is claimed for this metric.
+   Model                      res     params     weights       latency, ms
+                                      (M)        (MiB, fp32)   CPU / GPU                          Student (B0)            PlantDoc   PP2021 full-27     PP2021 restr-3
+   EﬃcientNet-B0 (student)    224     4.0        15            33±3 / 12.7±1.6                    baseline (no distil.)   29.0±2.8   24.2±14.5          58.0±2.2
+   MobileNetV3-Small          224     1.5        6             12±1 / 9.2±1.3                     plain-KD                34.2±2.0   16.4±4.2           55.7±0.2
+   MobileViT-S                224     5.0        19            58±5 / 15.5±2.6                    TIFD                    34.7±2.4   26.7±2.3           56.5±2.5
+   DINOv2-B (teacher)         224     85.7       327           235±7 / 16.1±1.8                   SCD                     34.3±0.4   25.5±6.8           55.8±3.6
+   DINOv2-B (teacher)         518     86.6       330           1452±161 / 84±1
+
+
+
+                                                                                         taxonomic retention: the frozen features keep a ﬁeld leaf with its correct
+5. Discussion                                                                            crop, and the exact decomposition of Section 4.5 replicates on a second,
+                                                                                         independent ﬁeld dataset. Shape-reliance separates the architecture tiers
+    The picture that emerges is simple and practical. The lab-to-ﬁeld gap                but is only a coarse correlate; retention is the quantity a practitioner
+in plant-disease recognition is largely a property of the learned repre-                 should measure when choosing a backbone for ﬁeld deployment.
+sentation, not of the background pixels that the common ﬁxes target.                        The adaptation study carries a counter-intuitive but actionable mes-
+A self-supervised foundation backbone, used frozen, already encodes                      sage: less is more. Updating the backbone, whether by full ﬁne-tuning,
+shape-driven features that survive the laboratory-to-ﬁeld shift, and a                   low-rank adaptation, or weight interpolation, does not help and, in the
+single linear probe trained without any ﬁeld labels raises PlantDoc ac-                  case of full ﬁne-tuning, decisively hurts (𝑝=0.012), because adaptation on
+curacy from 27.7% to 51.1%. The quantitative explanatory analysis is                     the clean laboratory source drifts the representation back toward texture
+
+                                                                                     9
+T.A. Nguyen et al.                                                                                                               Smart Agricultural Technology 15 (2026) 102531
+
+
+
+
+Fig. 7. Deployment and cross-dataset generalization. (a) The architecture
+gradient (CNNs low, foundation transformer high) replicates on both ﬁeld datasets
+(accuracy). (b) Field accuracy versus parameter count (log scale); the 4 M distilled
+student sits above same-size CNNs, on the frontier toward the foundation models.
+
+
+
+
+                                                                                            Fig. 9. Why the foundation features transfer. t-SNE of (a) frozen DINOv2
+                                                                                            features and (b) trained EﬃcientNet-B0 features on the same PlantDoc images,
+                                                                                            colored by class. The foundation features separate disease classes under the ﬁeld
+                                                                                            shift; the CNN features collapse.
+
+
+                                                                                            shortcuts. For a grower-facing tool this is convenient: the most robust
+                                                                                            option is also the cheapest to train. For deployment, distillation provides
+                                                                                            a route to a 4 M-parameter model that runs at interactive speed on a
+                                                                                            CPU (Table 6). It improves PlantDoc transfer, but not PP2021 relative to
+                                                                                            the highly variable undistilled baseline. On PP2021 the texture-invariant
+                                                                                            objective improves full-27 accuracy over plain distillation only and does
+                                                                                            not improve disease discrimination.
+
+                                                                                            Practical implications for precision agriculture. For a grower-facing di-
+                                                                                            agnostic tool, three consequences follow directly. First, a substantial
+                                                                                            fraction of the lost ﬁeld accuracy is recoverable without collecting and
+Fig. 8. Distillation, both metrics. (a) On PlantDoc the distillation variants
+                                                                                            labelling ﬁeld images, which is the most expensive and time-consuming
+score 34.2–34.7%. The dashed line shows the more precise seven-seed undistilled
+reference of 27.7%, while the matched three-seed baseline in Table 7 is 29.0 ± 2.8%.
+                                                                                            step in agricultural machine learning: a backbone pretrained oﬀ the shelf,
+(b) On plant Pathology 2021, TIFD improves full-27 over plain distillation (blue)           probed on whatever laboratory imagery already exists, transfers to the
+but remains close to the highly variable undistilled baseline reported in Table 7.          ﬁeld. We stress, however, that ∼51% absolute accuracy is a research
+Its restricted three-way point estimate is 56.5%, compared with 55.7% for plain             milestone rather than a deployable diagnostic: the value of the recipe is
+distillation (grey). We therefore claim no disease-discrimination improvement,              that it roughly doubles cross-domain accuracy at zero ﬁeld-labelling cost,
+and the observed beneﬁt is speciﬁc to cross-crop confusion. (For interpretation             and that it composes with the safeguards below. Second, the counter-
+of the references to colour in this ﬁgure legend, the reader is referred to the web         intuitive “do not ﬁne-tune” guidance simpliﬁes the deployment pipeline
+version of this article.)                                                                   and removes a real risk, namely silently degrading ﬁeld performance
+
+                                                                                       10
+T.A. Nguyen et al.                                                                                                     Smart Agricultural Technology 15 (2026) 102531
+
+
+while optimizing an in-domain metric, a failure that an in-domain vali-            They therefore do not permit a systematic evaluation of pre-symptomatic
+dation set would never expose. Third, the full-label-space (cross-crop)            detection or of performance as a function of disease stage, including
+analysis is a caution for real orchards and ﬁelds, where a camera will             early-stage disease. This is an important limitation because early de-
+inevitably photograph crops, weeds and conditions outside the training             tection is a central objective in practical plant disease management,
+taxonomy. Even the strongest model studied here misreads a ﬁeld apple              and RGB appearance alone may be insuﬃcient before distinctive visual
+leaf as another crop a substantial fraction of the time, so a deployed             symptoms emerge. Spectral and ﬂuorescence sensing provide established
+system should pair the classiﬁer with an explicit out-of-distribution or           complementary approaches for detecting physiological changes that may
+unknown-class-rejection safeguard rather than forcing every image into             precede visible symptoms [42,43]. The failure analysis (Fig. 6) illustrates
+a known class. We regard this last point as the most important step in             this boundary: the frozen probe misses an early, low-severity bacterial-
+turning a robust classiﬁer into a trustworthy ﬁeld tool, and a natural             spot lesion. We treat this case only as an illustrative failure example
+direction for future work.                                                         rather than as evidence from a systematic early-detection experiment.
+                                                                                   Fourth, modality: we use single RGB still images exclusively; no multi-
+Why DINOv2, and newer foundation models. Three considerations ﬁxed                 spectral, hyperspectral, thermal or ﬂuorescence data, no UAV imagery,
+the choice of backbone. First, the central hypothesis concerns representa-         and no temporal information (disease progression across visits) enter
+tion quality, so the cleanest instrument is a fully self-supervised model          the study, so readers should not generalise the conclusions beyond RGB
+trained with no labels and no text: at the time this study was initiated,          snapshots. Finally, like all foundation-model studies, ours cannot rule
+DINOv2 was among the strongest widely available models of that kind,               out that the self-supervised backbone encountered visually similar plant
+and the text-supervised alternatives are covered by the SigLIP and Bio-            imagery during web-scale pretraining; the backbone never saw a task
+CLIP comparators of Table 1. Second, its frozen linear-probe transfer was          label, and the probe is trained and evaluated under a strict no-leakage
+especially well documented among public vision backbones. Third, ViT-B             protocol, but the representation itself is not under our control.
+ﬁts the 8 GB commodity GPU that deﬁnes our reproducibility envelope.
+Newer foundation models, for example DINOv3 and SigLIP 2 [39,40],                  6. Conclusion
+as well as agriculture-speciﬁc pretraining eﬀorts, may yield diﬀerent
+absolute results. Whether they preserve the same freeze-versus-adapt                   This study demonstrated that frozen self-supervised foundation fea-
+pattern and taxonomic-retention account remains an empirical question.             tures improve performance under the laboratory-to-ﬁeld shift: a frozen
+The evaluation protocol and retention decomposition introduced here                DINOv2 linear probe, trained on PlantVillage with no ﬁeld labels, reaches
+can be re-evaluated on newer and agriculture-speciﬁc backbones.                    51.1% on PlantDoc, +23.4 pp over a fully trained EﬃcientNet-B0, with
+                                                                                   the gain surviving a matched-resolution control and decisive signiﬁcance
+Beyond RGB: implications for agricultural sensing. All evidence in this pa-        tests (per-image McNemar 𝑝 < 10−7 ). A taxonomic-retention decomposi-
+per concerns consumer RGB photographs, but the recipe itself is modality-          tion explains the gain, namely that the foundation features keep a ﬁeld
+agnostic: freeze a pretrained encoder, probe it on whatever annotated              leaf with its correct crop, and replicates on a second ﬁeld dataset, with
+source imagery exists, and measure taxonomic retention before trusting             shape-reliance serving as a coarser tier-level diagnostic; adapting the
+it under shift. Whether frozen representations confer the same cross-              backbone is harmful, so the recipe is to keep it frozen. Distillation yields a
+domain beneﬁt for multispectral or hyperspectral imagery, thermal or               4 M-parameter student that runs in 33 ms per image on a laptop CPU and
+ﬂuorescence sensing, or UAV platforms is an open and, we believe,                  improves PlantDoc transfer. On PP2021, TIFD improves full-27 accuracy
+promising question: spectral foundation models are now emerging [41],              over plain distillation but not clearly over the highly variable undistilled
+and the retention decomposition of Section 4.5 applies verbatim to any             baseline. The recipe, freeze, probe, distil, is simple, label-free on the target
+closed-set label space, giving a ready-made diagnostic for such studies.           domain, and reproducible, and provides a strong, honest, statistically
+For robotic scouting and greenhouse monitoring, where a camera revisits            validated baseline toward ﬁeld-deployable plant-disease recognition.
+the same canopy under controlled trajectories, the label-free character
+of the frozen recipe is attractive because it removes per-site ﬁne-tuning,
+                                                                                   CRediT authorship contribution statement
+precisely the step our adaptation study identiﬁes as the failure mode. We
+ﬂag these directions explicitly as speculation: none is tested here.
+                                                                                      Thai Anh Nguyen: Writing – original draft, Visualization, Software,
+                                                                                   Conceptualization; Dung Son Nguyen: Writing – original draft, Software,
+Limitations. Several caveats temper the claims. First, statistical power:
+                                                                                   Methodology, Data curation; Quang Minh Dang: Writing – original draft,
+PlantDoc has only 236 images, so the headline carries a wide conﬁdence
+                                                                                   Visualization, Software, Methodology, Conceptualization; Binh Nguyen
+interval, although the eﬀect holds at its lower bound and the per-image
+                                                                                   Lam Phan: Software, Formal analysis; Loi Huu Nguyen: Writing – review
+McNemar tests are decisive. All Plant Pathology 2021, shape-reliance and
+                                                                                   & editing, Supervision, Conceptualization.
+vision-language-model results are reported over three seeds; this multi-
+seeding revealed, and we report honestly, that the full-27 Plant Pathology
+2021 accuracy of the pure CNNs is highly seed-variable (EﬃcientNet-B0              Declaration of generative AI and AI-assisted technologies in the
+spans 9–38%), and that the shape-reliance index separates the foundation           writing process
+tier from the conventional tier but does not rank robustness within the
+conventional tier (Spearman correlation of 0.40 over four architectures).             During the preparation of this manuscript, the author(s) used Chat-
+We therefore frame shape-reliance as a class-level account rather than a           GPT (OpenAI) to assist with proofreading and language editing, including
+ﬁne-grained predictor. Second, dataset breadth: every conclusion in this           grammar correction, sentence restructuring, and enhancement of read-
+study rests on one laboratory-to-ﬁeld pairing (PlantVillage to PlantDoc,           ability. No AI tool was used to generate, analyze, or interpret research
+comprising 27 shared classes across 13 crops) together with one indepen-           data, nor to draw scientiﬁc conclusions. The author(s) reviewed and
+dent single-crop apple ﬁeld dataset. Although this provides multi-crop             revised all AI-generated suggestions and assume full responsibility for
+and cross-dataset evidence, we have not evaluated citrus, wheat, rice, or          the content of the published work.
+cassava; dedicated greenhouse imagery; UAV or canopy-scale views; or
+systematically varied camera hardware. Accordingly, the ﬁndings should             Declaration of competing interest
+be interpreted as applying to the evaluated RGB image datasets and 27-
+class label space rather than to plant-disease recognition at large. Third,            The authors declare that they have no known competing ﬁnancial
+symptomatic imagery only: All three datasets contain healthy or visibly            interests or personal relationships that could have appeared to inﬂuence
+symptomatic leaves and lack longitudinal or disease-stage annotations.             the work reported in this paper.
+
+                                                                              11
+T.A. Nguyen et al.                                                                                                                              Smart Agricultural Technology 15 (2026) 102531
+
+
+Acknowledgement                                                                                      [21] R. Geirhos, P. Rubisch, C. Michaelis, M. Bethge, F.A. Wichmann, W. Brendel,
+                                                                                                          ImageNet-trained CNNs are biased towards texture; increasing shape bias improves
+                                                                                                          accuracy and robustness, in: International Conference on Learning Representations,
+    This research did not receive any speciﬁc grant from funding agencies                                 2018.
+in the public, commercial, or not-for-proﬁt sectors.                                                 [22] Z. Salman, A. Muhammad, D. Han, Plant disease classiﬁcation in the wild using
+                                                                                                          vision transformers and mixture of experts, Front. Plant Sci. 16 (2025) 1522985.
+                                                                                                     [23] A. Radford, J.W. Kim, C. Hallacy, A. Ramesh, G. Goh, S. Agarwal, G. Sastry, A. Askell,
+Data availability                                                                                         P. Mishkin, J. Clark, et al., Learning transferable visual models from natural language
+                                                                                                          supervision, in: International Conference on Machine Learning, PMLR, 2021, pp.
+    Data will be made available on request.                                                               8748–8763.
+                                                                                                     [24] X. Zhai, B. Mustafa, A. Kolesnikov, L. Beyer, Sigmoid loss for language image pre-
+                                                                                                          training, in: Proceedings of the IEEE/CVF International Conference on Computer
+References                                                                                                Vision, 2023, pp. 11975–11986.
+                                                                                                     [25] S. Stevens, J. Wu, M.J. Thompson, E.G. Campolongo, C.H. Song, D.E. Carlyn, L. Dong,
+ [1] D. Hughes, M. Salathé, et al., An open access repository of images on plant health to                W.M. Dahdul, C. Stewart, T. Berger-Wolf, et al., BioCLIP: a vision foundation model
+     enable the development of mobile disease diagnostics, (2015). arXiv:1511.08060                       for the tree of life, in: Proceedings of the IEEE/CVF Conference on Computer Vision
+ [2] S.P. Mohanty, D.P. Hughes, M. Salathé, Using deep learning for image-based plant                     and Pattern Recognition, 2024, pp. 19412–19424.
+     disease detection, Front. Plant Sci. 7 (2016) 1419.                                             [26] A. Kumar, A. Raghunathan, R. Jones, T. Ma, P. Liang, Fine-tuning can distort pre-
+ [3] K.P. Ferentinos, Deep learning models for plant disease detection and diagnosis,                     trained features and underperform out-of-distribution, (2022). arXiv:2202.10054
+     Comput. Electron. Agric. 145 (2018) 311–318.                                                    [27] E.J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang, W. Chen, et al.,
+ [4] D. Singh, N. Jain, P. Jain, P. Kayal, S. Kumawat, N. Batra, PlantDoc: a dataset for                  LoRA: low-rank adaptation of large language models, ICLR 1 (2) (2022) 3.
+     visual plant disease detection, in: Proceedings of the 7th ACM IKDD CoDS and 25th               [28] M. Wortsman, G. Ilharco, J.W. Kim, M. Li, S. Kornblith, R. Roelofs, R.G. Lopes, H.
+     COMAD, 2020, pp. 249–253.                                                                            Hajishirzi, A. Farhadi, H. Namkoong, et al., Robust ﬁne-tuning of zero-shot models, in:
+ [5] X. Wu, X. Fan, P. Luo, S.D. Choudhury, T. Tjahjadi, C. Hu, From laboratory to ﬁeld:                  Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+     unsupervised domain adaptation for plant disease recognition in the wild, Plant                      2022, pp. 7959–7971.
+     Phenomics 5 (2023) 0038.                                                                        [29] G. Hinton, O. Vinyals, J. Dean, Distilling the knowledge in a neural network, (2015).
+ [6] T. Wei, Z. Chen, Z. Huang, X. Yu, Benchmarking in-the-wild multimodal disease                        arXiv:1503.02531
+     recognition and a versatile baseline, in: Proceedings of the 32nd ACM International             [30] Y. Tian, D. Krishnan, P. Isola, Contrastive representation distillation, (2019).
+     Conference on Multimedia, 2024, pp. 1593–1601.                                                       arXiv:1910.10699
+ [7] R. Geirhos, J.-H. Jacobsen, C. Michaelis, R. Zemel, W. Brendel, M. Bethge, F.A.                 [31] B. Espejo-Garcia, R. Güldenring, L. Nalpantidis, S. Fountas, Foundation vision models
+     Wichmann, Shortcut learning in deep neural networks, Nat. Mach. Intell. 2 (11)                       in agriculture: DINOv2, LoRA and knowledge distillation for disease and weed
+     (2020) 665–673.                                                                                      identiﬁcation, Comput. Electron. Agric. 239 (2025) 110900.
+ [8] S. Beery, G. Van Horn, P. Perona, Recognition in terra incognita, in: Proceedings of            [32] R. Thapa, K. Zhang, N. Snavely, S. Belongie, A. Khan, The plant pathology challenge
+     the European Conference on Computer Vision (ECCV), 2018, pp. 456–473.                                2020 data set to classify foliar disease of apples, Appl. Plant Sci. 8 (9) (2020) e11390.
+ [9] M.A. Noyan, Uncovering bias in the plantvillage dataset, (2022). arXiv:2206.04374               [33] A. Bendale, T.E. Boult, Towards open world recognition, in: Proceedings of the IEEE
+[10] K. Xiao, L. Engstrom, A. Ilyas, A. Madry, Noise or signal: the role of image backgrounds             Conference on Computer Vision and Pattern Recognition, 2015, pp. 1893–1902.
+     in object recognition, (2020). arXiv:2006.09994                                                 [34] M. Tan, Q. Le, EﬃcientNet: rethinking model scaling for convolutional neural
+[11] D. Hendrycks, N. Mu, E.D. Cubuk, B. Zoph, J. Gilmer, B. Lakshminarayanan, AugMix:                    networks, in: International Conference on Machine Learning, PMLR, 2019, pp.
+     a simple data processing method to improve robustness and uncertainty, (2019).                       6105–6114.
+     arXiv:1912.02781                                                                                [35] A. Howard, M. Sandler, G. Chu, L.-C. Chen, B. Chen, M. Tan, W. Wang, Y. Zhu,
+[12] Y. Ganin, E. Ustinova, H. Ajakan, P. Germain, H. Larochelle, F. Laviolette, M. March,                R. Pang, V. Vasudevan, et al., Searching for MobileNetV3, in: Proceedings of the
+     V. Lempitsky, Domain-adversarial training of neural networks, J. Mach. Learn. Res.                   IEEE/CVF International Conference on Computer Vision, 2019, pp. 1314–1324.
+     17 (59) (2016) 1–35.                                                                            [36] S. Mehta, M. Rastegari, MobileViT: light-weight, general-purpose, and mobile-friendly
+[13] K. Zhou, Z. Liu, Y. Qiao, T. Xiang, C.C. Loy, Domain generalization: a survey, IEEE                  vision transformer., 6 (2021). arXiv:2110.02178
+     Trans. Pattern Anal. Mach. Intell. 45 (4) (2022) 4396–4415.                                     [37] I. Loshchilov, F. Hutter, Decoupled weight decay regularization, (2017).
+[14] D. Wang, E. Shelhamer, S. Liu, B. Olshausen, T. Darrell, Tent: fully test-time adapta-               arXiv:1711.05101
+     tion by entropy minimization, (2020). arXiv:2006.10726                                          [38] R. Wightman, PyTorch image models, 2019, https://doi.org/10.5281/zenodo.
+[15] Y. Sun, X. Wang, Z. Liu, J. Miller, A. Efros, M. Hardt, Test-time training with self-                4414861
+     supervision for generalization under distribution shifts, in: International Conference          [39] O. Siméoni, H.V. Vo, M. Seitzer, F. Baldassarre, M. Oquab, et al., DINOv3, (2025).
+     on Machine Learning, PMLR, 2020, pp. 9229–9248.                                                      arXiv:2508.10104
+[16] D. Hendrycks, T. Dietterich, Benchmarking neural network robustness to common                   [40] M. Tschannen, A. Gritsenko, X. Wang, M.F. Naeem, I. Alabdulmohsin, et al., SigLIP
+     corruptions and perturbations, (2019). arXiv:1903.12261                                              2: multilingual vision-language encoders with improved semantic understanding,
+[17] R. Bommasani, D.A. Hudson, E. Adeli, R. Altman, S. Arora, S. von Arx, M.S. Bernstein,                localization, and dense features, (2025). arXiv:2502.14786
+     J. Bohg, A. Bosselut, E. Brunskill, et al., On the opportunities and risks of foundation        [41] D. Hong, B. Zhang, X. Li, Y. Li, C. Li, J. Yao, N. Yokoya, H. Li, P. Ghamisi, X. Jia,
+     models, (2021). arXiv:2108.07258                                                                     A. Plaza, P. Gamba, J.A. Benediktsson, J. Chanussot, SpectralGPT: spectral remote
+[18] M. Oquab, T. Darcet, T. Moutakanni, H. Vo, M. Szafraniec, V. Khalidov, P. Fernandez,                 sensing foundation model, IEEE Trans. Pattern Anal. Mach. Intell. 46 (8) (2024)
+     D. Haziza, F. Massa, A. El-Nouby, et al., DINOv2: learning robust visual features                    5227–5244.
+     without supervision, (2023). arXiv:2304.07193                                                   [42] A.-K. Mahlein, Plant disease detection by imaging sensors – parallels and speciﬁc
+[19] A. Dosovitskiy, L. Beyer, A. Kolesnikov, D. Weissenborn, X. Zhai, T. Unterthiner, M.                 demands for precision agriculture and plant phenotyping, Plant Dis. 100 (2) (2016)
+     Dehghani, M. Minderer, G. Heigold, S. Gelly, et al., An image is worth 16x16 words:                  241–251.
+     transformers for image recognition at scale, (2020). arXiv:2010.11929                           [43] A. Lowe, N. Harrison, A.P. French, Hyperspectral image analysis techniques for
+[20] M. Caron, H. Touvron, I. Misra, H. Jégou, J. Mairal, P. Bojanowski, A. Joulin, Emerg-                the detection and classiﬁcation of the early onset of plant disease and stress, Plant
+     ing properties in self-supervised vision transformers, in: Proceedings of the IEEE/CVF               Methods 13 (2017) 80.
+     International Conference on Computer Vision, 2021, pp. 9650–9660.
+
+
+
+
+                                                                                                12
+

@@ -1,0 +1,14 @@
+{
+  "plantdoc_acc": 0.4872881355932203,
+  "plantdoc_macro_f1": 0.479646116963551,
+  "pv_val_acc": 0.9918610960390667,
+  "pv_val_macro_f1": 0.9870267547834777,
+  "paper_reference_dinov2b_224": {
+    "acc": 0.483,
+    "macro_f1": 0.455
+  },
+  "paper_reference_dinov2b_518": {
+    "acc": 0.511,
+    "macro_f1": 0.495
+  }
+}

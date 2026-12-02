@@ -1,0 +1,109 @@
+{
+  "note": "Evaluation metrics from Nguyen et al. Sec 4.5. Not a crop-gated probe.",
+  "n_plantdoc": 236,
+  "full27_accuracy": 0.4872881355932203,
+  "global_retention_rho": 0.8432203389830508,
+  "A_restr_given_ret_global": 0.5778894472361809,
+  "apple_decomposition": {
+    "n": 29,
+    "A27": 0.5172413793103449,
+    "rho_retention": 0.7586206896551724,
+    "A_restr_given_ret": 0.6818181818181818
+  },
+  "per_crop": {
+    "Apple": {
+      "n": 29,
+      "full27_acc_on_crop": 0.5172413793103449,
+      "retention_on_crop": 0.7586206896551724
+    },
+    "Blueberry": {
+      "n": 11,
+      "full27_acc_on_crop": 0.6363636363636364,
+      "retention_on_crop": 0.6363636363636364
+    },
+    "Cherry": {
+      "n": 10,
+      "full27_acc_on_crop": 0.5,
+      "retention_on_crop": 0.5
+    },
+    "Corn": {
+      "n": 26,
+      "full27_acc_on_crop": 0.3076923076923077,
+      "retention_on_crop": 1.0
+    },
+    "Grape": {
+      "n": 20,
+      "full27_acc_on_crop": 0.45,
+      "retention_on_crop": 0.95
+    },
+    "Peach": {
+      "n": 9,
+      "full27_acc_on_crop": 0.7777777777777778,
+      "retention_on_crop": 0.7777777777777778
+    },
+    "Pepper": {
+      "n": 17,
+      "full27_acc_on_crop": 0.8235294117647058,
+      "retention_on_crop": 0.9411764705882353
+    },
+    "Potato": {
+      "n": 16,
+      "full27_acc_on_crop": 0.3125,
+      "retention_on_crop": 0.625
+    },
+    "Raspberry": {
+      "n": 7,
+      "full27_acc_on_crop": 1.0,
+      "retention_on_crop": 1.0
+    },
+    "Soybean": {
+      "n": 8,
+      "full27_acc_on_crop": 0.625,
+      "retention_on_crop": 0.625
+    },
+    "Squash": {
+      "n": 6,
+      "full27_acc_on_crop": 0.6666666666666666,
+      "retention_on_crop": 0.6666666666666666
+    },
+    "Strawberry": {
+      "n": 8,
+      "full27_acc_on_crop": 0.875,
+      "retention_on_crop": 0.875
+    },
+    "Tomato": {
+      "n": 69,
+      "full27_acc_on_crop": 0.3188405797101449,
+      "retention_on_crop": 0.927536231884058
+    }
+  },
+  "class_names": [
+    "Apple_healthy",
+    "Apple_rust",
+    "Apple_scab",
+    "Blueberry_healthy",
+    "Cherry_healthy",
+    "Corn_Gray_leaf_spot",
+    "Corn_Leaf_Blight",
+    "Corn_rust",
+    "Grape_Black_rot",
+    "Grape_healthy",
+    "Peach_healthy",
+    "Pepper_healthy",
+    "Pepper_spot",
+    "Potato_Early_blight",
+    "Potato_Late_blight",
+    "Raspberry_healthy",
+    "Soybean_healthy",
+    "Squash_Powdery_mildew",
+    "Strawberry_healthy",
+    "Tomato_Bacterial_spot",
+    "Tomato_Early_blight",
+    "Tomato_healthy",
+    "Tomato_Late_blight",
+    "Tomato_Mold",
+    "Tomato_mosaic_virus",
+    "Tomato_Septoria_spot",
+    "Tomato_Yellow_Virus"
+  ]
+}

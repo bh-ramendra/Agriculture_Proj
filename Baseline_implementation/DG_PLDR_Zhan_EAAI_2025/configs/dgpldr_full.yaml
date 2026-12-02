@@ -1,0 +1,30 @@
+experiment: dgpldr_ssd_lpms_full
+variant: dgpldr
+seed: 42
+backbone: resnet50
+pretrained: true
+freeze_backbone: false
+use_ssd: true
+use_lpms: true
+image_size: 224
+batch_size: 32
+eval_batch_size: 64
+num_workers: 4
+epochs: 200
+warmup_epochs: 5
+lr: 0.045
+momentum: 0.9
+weight_decay: 0.00004
+source_train_ratio: 0.6
+lambda_lpcl: 0.1
+lp_momentum: 0.99
+lp_temperature: 0.8
+class_map: dataset/metadata/dg_plant_27_class_map.json
+split_dir: dataset/splits
+plantvillage_color: dataset/raw/PlantVillage-Dataset/raw/color
+plantdoc_root: dataset/raw/PlantDoc-Dataset
+output_dir: results
+checkpoint_dir: checkpoints
+notes: >
+  Full SDPM: SSD + LPMB + LPMS. Paper defaults lambda=0.1, m=0.99, tau=0.8.
+  SSD/LPMB/LPMS are NOT in the public GitHub V1; reimplemented from Section 4.

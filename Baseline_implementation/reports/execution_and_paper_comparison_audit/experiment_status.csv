@@ -1,0 +1,11 @@
+experiment,feature_extraction,training_or_probe,checkpoint,evaluation,metrics_available,status,evidence_root,notes
+Nguyen_DINOv2B_224,complete,complete,probe_joblib_present,complete,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/Frozen_Foundation_Features_Nguyen_SAT_2026/results/frozen_dinov2b_linear_224/seed_42,Recomputed from features+joblib+TSV: 48.73/47.96 N=236
+Nguyen_DINOv2B_518,complete,complete,probe_joblib_present,complete,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/Frozen_Foundation_Features_Nguyen_SAT_2026/results/frozen_dinov2b_linear_518/seed_42,Recomputed 49.15/46.65 N=236; run_518.log EXIT=0
+Nguyen_crop_gate,N/A,N/A,N/A,N/A,no,NOT STARTED,N/A,Not a Nguyen paper method
+DGPLDR_ResNet50_baseline,N/A,complete_200ep,best_and_last,final_target,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/DG_PLDR_Zhan_EAAI_2025/results/baseline_resnet50_full/seed_42,Public fallback; target 17.20/13.29 N=2576
+DGPLDR_SSD_only,N/A,complete_200ep,best_and_last,final_target,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/DG_PLDR_Zhan_EAAI_2025/results/dgpldr_ssd_only/seed_42,Public fallback; 17.55/14.48
+DGPLDR_LPMS_only,N/A,complete_200ep,best_and_last,final_target,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/DG_PLDR_Zhan_EAAI_2025/results/dgpldr_lpms_only/seed_42,Public fallback; 12.19/9.16
+DGPLDR_SSD_LPMS_full,N/A,complete_200ep,best_and_last,final_target,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/DG_PLDR_Zhan_EAAI_2025/results/dgpldr_ssd_lpms_full/seed_42,Public fallback; 14.98/11.88
+DGPLDR_smoke,N/A,smoke_1ep,present,present,yes,COMPLETED,/tmp/ramendra_agriculture_baseline/DG_PLDR_Zhan_EAAI_2025/results/smoke_dgpldr/seed_0,Smoke only; not a paper result
+Official_DGPlant_protocol,N/A,N/A,N/A,N/A,no,NOT STARTED,N/A,Email-gated data blocker in split_meta.json
+SDPM_exact_paper,UNVERIFIED,UNVERIFIED,UNVERIFIED,UNVERIFIED,no,UNVERIFIED,DG_PLDR_Zhan_EAAI_2025,Do not claim exact paper SDPM
