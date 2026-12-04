@@ -20,7 +20,10 @@ __pycache__/
 .vscode/
 *.swp
 
-# Result blobs ignored; keep locked Acc snapshot
+# Result blobs ignored; keep claim packaging versioned
 Code/results/**
 !Code/results/LOCKED_RESULTS.md
+!Code/results/CLAIM_PACKAGING.md
+!Code/results/nguyen_protocol/
+!Code/results/nguyen_protocol/pp2021_restr3_LOCKED.json
 

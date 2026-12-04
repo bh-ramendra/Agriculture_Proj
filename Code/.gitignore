@@ -2,6 +2,9 @@ checkpoints/
 logs/
 results/**
 !results/LOCKED_RESULTS.md
+!results/CLAIM_PACKAGING.md
+!results/nguyen_protocol/
+!results/nguyen_protocol/pp2021_restr3_LOCKED.json
 __pycache__/
 *.pyc
 .pytest_cache/

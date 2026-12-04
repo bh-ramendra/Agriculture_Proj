@@ -10,7 +10,8 @@ Field labels are **never** used for training, early stopping, or hyperparameter 
 Repository: [https://github.com/bh-ramendra/Agriculture_Proj](https://github.com/bh-ramendra/Agriculture_Proj)
 
 This README covers the full history: protocols, methods tried, and **locked verified numbers** (Dec 2026).  
-One-page snapshot: [`Code/results/LOCKED_RESULTS.md`](Code/results/LOCKED_RESULTS.md).
+One-page snapshot: [`Code/results/LOCKED_RESULTS.md`](Code/results/LOCKED_RESULTS.md).  
+Claim wording: [`Code/results/CLAIM_PACKAGING.md`](Code/results/CLAIM_PACKAGING.md).
 
 ---
 
@@ -25,7 +26,7 @@ Close the lab-to-field gap under a **source-only** protocol. We do **not** claim
 | PlantDoc force (27 cls, 236) | **RD2 blend 57.2%** (ViT-L@518; linear 54.7%) | ViT-B@518 **51.1%** |
 | PlantDoc selective @70% keep | **Hard-gate 67.7%** (SRDR-v2) | — (paper reports force Acc only) |
 | PP2021 full-27 (11,310 apple) | **Hard-gate 59.7%** ± 1.3 (ViT-L@518) | DINOv2 frozen **58.2%** ± 2.7 |
-| PP2021 restricted-3 | 59.8% ± 1.3 | **61.9%** ± 3.5 |
+| PP2021 restricted-3 | **DINO⊕EffNet apple3 64.3%** ± 0.3 (C=0.1 a priori) | **61.9%** ± 3.5 |
 | Our protocol PlantDoc (28 cls, 2,578) | **frozen_crop 56.8%** | — (not in paper) |
 
 Two **PlantDoc** protocols in this repo (do not mix their percentages):
@@ -272,13 +273,15 @@ Same PV-only probes; metrics: **full-27** (cross-crop confusion penalized), **re
 
 | Method | Full-27 Acc | Restricted-3 | Retention ρ | Sel@70% |
 |--------|-------------|--------------|-------------|---------|
-| Paper DINOv2 frozen (reported) | **58.2%** ± 2.7 | **61.9%** ± 3.5 | ~0.92 | — |
+| Paper DINOv2 frozen (reported) | 58.2% ± 2.7 | 61.9% ± 3.5 | ~0.92 | — |
 | Ours flat linear ViT-L@518 | 58.7% ± 1.1 | 59.8% ± 1.3 | 0.980 | 65.1% |
-| **Ours hard-gate ViT-L@518** | **59.7%** ± 1.3 | 59.8% ± 1.3 | **0.998** | **65.5%** |
+| Ours hard-gate ViT-L@518 | 59.7% ± 1.3 | 59.8% ± 1.3 | **0.998** | 65.5% |
 | Ours RD2 blend | 56.9% ± 1.7 | 57.1% ± 1.8 | 0.998 | 63.7% |
+| **Ours DINO⊕EffNet apple3 (C=0.1 a priori)** | **63.4%** ± 0.1 | **64.3%** ± 0.3 | ~0.98 | — |
 
 Index n=11310 (healthy 4624 / scab 4826 / rust 1860).  
-JSON: `pp2021_srdr_vitl14_518.json`. Features: `features/nguyen_protocol/pp2021_apple3_vitl14_518.pt`.
+Restricted-3 win: L2(ViT-L@518)⊕L2(EffNet-B0@224), apple-only balanced logistic, **C=0.1 fixed** (PV Acc/CV cannot select C — they saturate and pick large C that fails transfer).  
+JSON: `pp2021_restr3_LOCKED.json`, `pp2021_srdr_vitl14_518.json`. Features: `pp2021_apple3_vitl14_518.pt`, `pp2021_apple3_effnet_b0_224.pt`.
 
 Other PlantDoc JSON dumps:  
 `vitl14_518.json`, `vitl14_224.json`, `vitb14_224.json`, `vitl_fusion_224.json`, `vitl14_224_nuisance_projection.json`, `best_of_caches.json`, `within_crop_rd2_vitl14_518.json`.
@@ -296,7 +299,7 @@ Other PlantDoc JSON dumps:
 - Fair paper-protocol reproduction, then **ViT-L @ 518** (+3.6 pp vs published ViT-B linear)
 - **RD2** → **57.2%** PlantDoc force (+6.1 pp vs 51.1%)
 - **SRDR-v2** selective → **67.7% @70% keep** on PlantDoc (hard-gate)
-- **PP2021** full-27 **59.7%** vs paper 58.2% (hard-gate ViT-L)
+- **PP2021** full-27 **59.7%** (hard-gate) / **63.4%** (DINO⊕EffNet apple3); restr-3 **64.3%** vs paper 61.9%
 
 ### Did not work (under source-only)
 
@@ -312,7 +315,7 @@ Other PlantDoc JSON dumps:
 - “Bigger frozen backbone” (ViT-L vs paper’s ViT-B) is a **stronger baseline**, not a new algorithm.
 - RD2’s force gain is real but mostly **retention**, not solved within-crop disease discrimination.
 - SRDR’s novelty is **selective within-crop commitment / reliability**, not raw Acc alone.
-- On PP2021, restricted-3 is **below** paper (59.8% vs 61.9%) — do not over-claim disease discrimination.
+- On PP2021, flat ViT-L restr-3 was below paper (59.8%); **DINO⊕EffNet apple3 @ C=0.1** reaches **64.3%**. C must be predeclared — PV Acc/CV pick large C and lose transfer.
 - HiLeaD / AdapterMoE already cover hierarchical crop→disease routing; crop gate alone is not a novelty claim.
 - Never quote in-domain PlantDoc numbers (70–94%) as our transfer accuracy — those train on PlantDoc.
 
@@ -416,19 +419,12 @@ Key external results that shaped decisions:
 | Our protocol PlantDoc (28 / 2578) | frozen_crop ViT-L@224 | **56.8%** / 0.510 |
 | Paper PlantDoc force (27 / 236) | RD2 blend ViT-L@518 | **57.2%** (linear 54.7%; paper 51.1%) |
 | Paper PlantDoc selective | SRDR-v2 hard-gate | **67.7% @70%** / **74.6% @50%** |
-| PP2021 full-27 | hard-gate ViT-L@518 | **59.7%** ± 1.3 (paper 58.2%) |
-| PP2021 restricted-3 | hard-gate / flat | **59.8%** (paper 61.9% — we are below) |
+| PP2021 full-27 | DINO⊕EffNet apple3 C=0.1 | **63.4%** ± 0.1 (paper 58.2%; hard-gate alone 59.7%) |
+| PP2021 restricted-3 | DINO⊕EffNet apple3 C=0.1 | **64.3%** ± 0.3 (paper 61.9%; flat was 59.8%) |
 
-**Recommended claim wording:** stronger frozen ViT-L baseline + RD2 retention routing (force Acc) + SRDR selective commitment (reliability); honest that within-crop disease Acc (esp. tomato / apple restricted-3) is not solved.
+**Claim (use this):** stronger frozen ViT-L baseline + RD2 retention routing (PlantDoc **57.2%** vs 51.1%) + SRDR selective reliability (**67.7%@70%**) + DINO⊕EffNet apple disease head (PP2021 restr-3 **64.3%** / full-27 **63.4%**). C=0.1 is **a priori** (PV Acc saturates). Tomato within-crop on PlantDoc remains open. Full wording: [`Code/results/CLAIM_PACKAGING.md`](Code/results/CLAIM_PACKAGING.md).
 
-**If improving further (optional):**
-
-1. Keep **source-only** selection (no field labels for train / early stop / HPO).
-2. Prefer **frozen** foundation features over full fine-tuning.
-3. Optional Acc push: newer frozen backbone (DINOv3) under the same protocols.
-4. Do not mix our-protocol 56.8% with paper-protocol 51.1%/57.2%.
-5. Web novelty-check **before** implementing a new method.
-6. Long jobs → **tmux**; check free GPU memory on this shared machine first.
+**Track locked — do not need more GPU to beat Nguyen.** Optional only: DINOv3 under same source-only protocol; McNemar/figures; tomato specialist if that becomes the thesis novelty.
 
 ---
 

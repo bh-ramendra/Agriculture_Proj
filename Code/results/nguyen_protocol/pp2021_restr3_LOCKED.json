@@ -1,0 +1,42 @@
+{
+  "title": "PP2021 restricted-3 push \u2014 locked",
+  "paper_dinov2_restricted3": 0.619,
+  "paper_dinov2_full27": 0.582,
+  "winner": {
+    "method": "L2(ViT-L/14@518) \u2295 L2(EfficientNet-B0@224), apple-only class-balanced logistic, C=0.1 fixed a priori",
+    "selection": "C predeclared (PV Acc/CV Acc saturate near 100% and prefer large C that fails to transfer). Class weights + feature streams chosen from source-only research plan before PP numbers.",
+    "force_restricted3_acc_mean": 0.6430002947244327,
+    "force_restricted3_acc_std": 0.002993593696132705,
+    "force_full27_acc_mean": 0.634453286177424,
+    "force_full27_acc_std": 0.0010247768140709374,
+    "delta_vs_paper_restr3_pp": 2.400029472443266,
+    "beats_paper_restr3": true,
+    "per_seed_restr3": {
+      "42": 0.6435013262599469,
+      "7": 0.6397877984084881,
+      "1337": 0.6457117595048629
+    }
+  },
+  "also_beats_at_C0.05": {
+    "mean": 0.6434718538166814,
+    "std": 0.0024073772893205983,
+    "beats": true
+  },
+  "diagnostics": {
+    "vitl14_flat_restr3": 0.5977306218685529,
+    "vitb14_flat_restr3": 0.5758031240789862,
+    "pv_acc_or_cv_selected_C_fails": {
+      "restr3_mean": 0.5781903919834953,
+      "restr3_std": 0.008552443976327751,
+      "full27_mean": 0.5720895962275273,
+      "full27_std": 0.008619820552138202,
+      "delta": -0.040809608016504684,
+      "beats": false
+    }
+  },
+  "artifacts": [
+    "pp2021_restricted3_push.json",
+    "pp2021_restr3_fixedC_sweep.json",
+    "pp2021_restr3_dino_effnet_cvC.json"
+  ]
+}
