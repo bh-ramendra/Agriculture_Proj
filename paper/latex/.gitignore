@@ -1,0 +1,11 @@
+*.aux
+*.log
+*.out
+*.spl
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+Tectonic.toml
+.tectonic*

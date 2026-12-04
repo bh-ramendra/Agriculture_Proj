@@ -12,7 +12,9 @@ Repository: [https://github.com/bh-ramendra/Agriculture_Proj](https://github.com
 This README covers the full history: protocols, methods tried, and **locked verified numbers** (Dec 2026).  
 One-page snapshot: [`Code/results/LOCKED_RESULTS.md`](Code/results/LOCKED_RESULTS.md).  
 Claim wording: [`Code/results/CLAIM_PACKAGING.md`](Code/results/CLAIM_PACKAGING.md).  
-Paper draft (full): [`paper/DRAFT_FULL.md`](paper/DRAFT_FULL.md) · outline: [`paper/DRAFT_METHODS_RESULTS.md`](paper/DRAFT_METHODS_RESULTS.md) · figures in `paper/figures/` (regen: `Code/scripts/paper_stats_and_figures.py`).
+Paper draft (full): [`paper/DRAFT_FULL.md`](paper/DRAFT_FULL.md) ·  
+**LaTeX (Elsevier / Nguyen SAT style):** [`paper/latex/main.tex`](paper/latex/main.tex) → PDF [`paper/latex/main.pdf`](paper/latex/main.pdf).  
+Compile: `cd paper/latex && ./build.sh` · live: `./watch.sh` · setup: [`paper/latex/SETUP_TEX.md`](paper/latex/SETUP_TEX.md).
 
 ---
 
@@ -444,6 +446,14 @@ python scripts/collect_results.py
 
 Useful tmux sessions (historical / recent):  
 `plantdg_frozen`, `plantdg_hybrid`, `plantdg_experts`, `nguyen_vitl`, `nguyen_vitl518`, `nguyen_fusion`, `nguyen_nuisance`, `nguyen_best`, `within_crop_rd2`, `srdr_v2`, `pp2021`.
+
+LaTeX live preview on this host:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"   # tectonic 0.14.1
+cd Agriculture_project/paper/latex
+./watch.sh    # rebuilds main.pdf on save; open main.pdf in Cursor
+```
 
 ```bash
 tmux attach -t pp2021
