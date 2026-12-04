@@ -2,7 +2,6 @@
 Resource/github/
 Resource/datasets/
 Resource/models/
-Code/results/
 Code/logs/
 Code/checkpoints/
 
@@ -20,3 +19,8 @@ __pycache__/
 .idea/
 .vscode/
 *.swp
+
+# Result blobs ignored; keep locked Acc snapshot
+Code/results/**
+!Code/results/LOCKED_RESULTS.md
+

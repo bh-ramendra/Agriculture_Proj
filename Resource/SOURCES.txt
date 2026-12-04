@@ -15,3 +15,22 @@ Mendeley (flowchart source link, both files)
 - Plant_leaf_diseases_dataset_with_augmentation.zip
 
 The third reference paper (frozen foundation-model features, Smart Agricultural Technology 2026) does not publish a GitHub repository.
+
+Plant Pathology 2021 / PP2021 (FGVC8 apple foliar challenge; Thapa et al.)
+- Used by Nguyen et al. (SAT 2026) as second field set (~11,310 single-label apple images:
+  healthy / scab / rust → Apple_* in the 27-class map; full-27 + restricted-3 metrics).
+- Source: HuggingFace timm/plant-pathology-2021 (parquet).
+- Local (gitignored): Resource/datasets/pp2021/  (images_apple3/ + pp2021_apple3_index.json; n=11310 verified)
+- Features: Code/results/features/nguyen_protocol/pp2021_apple3_vitl14_518.pt
+- Results: Code/results/nguyen_protocol/pp2021_srdr_vitl14_518.json
+- Eval script: Code/scripts/pp2021_prepare_and_eval.py (download → extract → SRDR/force)
+- Status: DONE (Dec 2026). Best force full-27 ≈ 59.7% (hard-gate ViT-L@518) vs paper DINOv2 58.2%.
+
+FieldPlant (IEEE Access 2023, Moupojou et al., 10.1109/ACCESS.2023.3263042)
+- Paper / dataset page: https://universe.roboflow.com/plant-disease-detection/fieldplant
+- Local download (gitignored): Resource/datasets/fieldplant  (Roboflow COCO export v11)
+- Status: PARKED / backup only (Dec 2026). Not part of active experiments.
+  If reopened later: optional FIELD eval on small overlapping subset only.
+  Do NOT use FieldPlant labels for training if the claim is PlantVillage source-only.
+- Overlap map: Code/data/class_maps/fieldplant_overlap.json
+- Download needs a personal Roboflow API key via env ROBOFLOW_API_KEY (never commit the key).

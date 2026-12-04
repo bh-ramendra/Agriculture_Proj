@@ -2,30 +2,42 @@
 
 **Lab-to-field domain generalization for plant leaf disease recognition**
 
-Train only on laboratory PlantVillage images; evaluate on field PlantDoc images.  
-PlantDoc is **never** used for training, early stopping, or hyperparameter selection.
+Train only on laboratory PlantVillage images; evaluate on field sets used by the base paper (**PlantDoc**, **PP2021**).  
+Field labels are **never** used for training, early stopping, or hyperparameter selection.
+
+**Base paper:** Nguyen et al., *From laboratory to field: Frozen foundation-model features…* (Smart Agricultural Technology 2026, [10.1016/j.atech.2026.102531](https://doi.org/10.1016/j.atech.2026.102531)).
 
 Repository: [https://github.com/bh-ramendra/Agriculture_Proj](https://github.com/bh-ramendra/Agriculture_Proj)
 
-This README covers the full history: how the project started, both evaluation protocols, every method tried, and the verified numbers.
+This README covers the full history: protocols, methods tried, and **locked verified numbers** (Dec 2026).  
+One-page snapshot: [`Code/results/LOCKED_RESULTS.md`](Code/results/LOCKED_RESULTS.md).
 
 ---
 
 ## 1. Goal
 
-Close the lab-to-field gap under a **source-only** protocol. We do **not** claim SOTA or “first-ever”. Absolute field accuracy is still far from deployment. The useful comparison is beating a strong source-only baseline under a fixed split and metrics.
+Close the lab-to-field gap under a **source-only** protocol. We do **not** claim SOTA or “first-ever”. Absolute field accuracy is still far from deployment. The useful comparison is beating Nguyen’s source-only frozen-probe baseline under a fixed split and metrics.
 
-Two evaluation protocols are used in this repo (do not mix their numbers):
+### Locked headline vs Nguyen (do not mix protocols)
 
-| | **Our protocol** | **Nguyen et al. paper protocol** (SAT 2026) |
-|--|------------------|---------------------------------------------|
+| Eval | Ours (best) | Nguyen published |
+|------|-------------|------------------|
+| PlantDoc force (27 cls, 236) | **RD2 blend 57.2%** (ViT-L@518; linear 54.7%) | ViT-B@518 **51.1%** |
+| PlantDoc selective @70% keep | **Hard-gate 67.7%** (SRDR-v2) | — (paper reports force Acc only) |
+| PP2021 full-27 (11,310 apple) | **Hard-gate 59.7%** ± 1.3 (ViT-L@518) | DINOv2 frozen **58.2%** ± 2.7 |
+| PP2021 restricted-3 | 59.8% ± 1.3 | **61.9%** ± 3.5 |
+| Our protocol PlantDoc (28 cls, 2,578) | **frozen_crop 56.8%** | — (not in paper) |
+
+Two **PlantDoc** protocols in this repo (do not mix their percentages):
+
+| | **Our protocol** | **Nguyen paper protocol** |
+|--|------------------|---------------------------|
 | Classes | **28** | **27** |
 | PlantVillage split | 80/20, seed 42 → 30,835 / 7,707 | 80/10/10 → 29,494 / 3,686 / 3,686 |
-| PlantDoc test | train+test folders as one set → **2,578** images | Official test split → **236** images |
-| Final seeds | 42, 1, 2 | 42, 7, 1337 |
+| PlantDoc test | train+test as one set → **2,578** | Official test → **236** |
+| Seeds | 42, 1, 2 | 42, 7, 1337 |
 | Selection | Source val only | Source val only |
-| Best result here | Crop-gated ViT-L @ 224 → **56.8%** | Hybrid ViT-L @ 518 → **55.5%** (linear **54.7%**) |
-| Published paper number | — | ViT-B @ 518 → **51.1%** / 0.495 |
+| Best force Acc | **56.8%** crop-gated ViT-L@224 | **57.2%** RD2 ViT-L@518 |
 
 Chance accuracy ≈ 3.6% (1/28) or ≈ 3.7% (1/27).
 
@@ -172,14 +184,39 @@ Also ran novelty-checked follow-ups (web search first, then implement):
 | Reproduce ViT-B @ 224 | 48.7% — matches paper 48.3% |
 | **ViT-L @ 224 linear** | **52.8%** / 0.504 — beats paper’s best at lower res |
 | **ViT-L @ 518 linear** | **54.7%** / 0.520 — **+3.6 pp vs paper 51.1%** |
-| Hybrid linear+prototype on ViT-L @ 518 | **55.5%** / 0.515 — best number |
+| Hybrid linear+prototype on ViT-L @ 518 | **55.5%** / 0.515 — previous best before RD2 |
 | Late-weighted ViT-L@518 + ViT-B@224 | 55.5% — tied, higher variance |
 | Late-weighted ViT-L@518 + CLIP-B | 55.2% — marginal |
 | Source-only CLIP alone | ~38% — fails |
 | Nuisance-subspace projection (GRIT-style, PlantVillage background-swap pairs) | **Fails** (val composites pick k that hurts PlantDoc ~40%) |
 | Crop gate on paper’s ViT-B features | No gain under paper protocol |
+| **RD2 within-crop push (ViT-L @ 518)** | **57.2%** blend / **57.1%** source-selected — see Phase H |
 
-Code: `Code/scripts/nguyen_protocol_backbones.py`, `nguyen_backbone_fusion.py`, `nguyen_nuisance_projection.py`, `nguyen_best_of_caches.py`, plus `run_nguyen_*_tmux.sh`.
+Code: `Code/scripts/nguyen_protocol_backbones.py`, `nguyen_backbone_fusion.py`, `nguyen_nuisance_projection.py`, `nguyen_best_of_caches.py`, `within_crop_rd2.py`, plus `run_nguyen_*_tmux.sh` / `run_within_crop_rd2_tmux.sh`.
+
+### Phase H — Within-crop push: RD2 (Dec 2026)
+
+Target: Nguyen’s open gap — **within-crop disease discrimination** under source-only rules.  
+Novelty check first: plain crop→disease routing already exists (HiLeaD / AdapterMoE / our crop-gate+experts). RD2 is different:
+
+1. Crop head on **raw** frozen features (retention).
+2. Disease heads on **crop-mean–orthogonal** features, optional **healthy residual** `[x_orth; x−μ_healthy]`.
+3. Soft hierarchical combine + blend with the flat linear probe; **all selection on PlantVillage val only**.
+
+| Method (paper protocol, ViT-L @ 518) | Acc | Macro-F1 | Retention | Within-crop \| retained |
+|--------------------------------------|-----|----------|-----------|-------------------------|
+| Flat linear (prior baseline) | 54.7% ± 1.1 | 0.520 | 0.866 | 0.631 |
+| Hard crop-gate on flat | 56.4% ± 1.1 | 0.525 | 0.905 | 0.622 |
+| Soft hier. orth + healthy residual | 56.5% ± 0.5 | 0.525 | 0.905 | 0.624 |
+| **Blend flat + soft orth+HR** | **57.2% ± 0.0** | **0.534** | **0.907** | 0.631 |
+| **Source-selected RD2 (per-seed PV val)** | **57.1% ± 0.2** | **0.534** | — | — |
+| Paper published ViT-B @ 518 | 51.1% | 0.495 | — | — |
+
+**Honest reading:** the +2.5 pp vs flat (and +1.7 pp vs prior hybrid 55.5%) comes mainly from **higher crop retention** (0.87 → 0.91), not from a large jump in within-crop accuracy (~0.63 stays flat). True tomato within-crop discrimination remains the open problem.
+
+**Our protocol:** RD2 source-selected 55.7%; best orth+HR variant 56.4% — did **not** beat `frozen_crop` **56.8%**. Keep 56.8% as our-protocol best.
+
+JSON: `Code/results/nguyen_protocol/within_crop_rd2_vitl14_518.json`, `Code/results/within_crop_rd2_ours_vitl14_224.json`.
 
 ---
 
@@ -207,15 +244,44 @@ From `Code/results/tables/main_results.csv` (local).
 | Our ViT-B @ 224 (rerun) | 48.7% ± 0.7 | 0.473 | Matches paper |
 | Our ViT-L @ 224 linear | 52.8% ± 0.2 | 0.504 | |
 | Fusion ViT-L + CLIP-B @ 224 | 53.4% | 0.493 | Tiny gain |
-| **Our ViT-L @ 518 linear** | **54.7% ± 1.1** | **0.520** | Exact paper recipe, larger backbone |
-| **Hybrid ViT-L @ 518** | **55.5% ± 0.9** | **0.515** | Best absolute on paper protocol |
+| Our ViT-L @ 518 linear | 54.7% ± 1.1 | 0.520 | Exact paper recipe, larger backbone |
+| Hybrid ViT-L @ 518 | 55.5% ± 0.9 | 0.515 | Prior head-level best before RD2 |
 | Late-weighted ViT-L@518 + ViT-B@224 | 55.5% ± 1.1 | 0.527 | Tied; selection on PV val |
 | Nuisance projection (selected k) | ~40% | — | Negative result |
+| **RD2 blend flat+soft orth+HR** | **57.2% ± 0.0** | **0.534** | **Best force Acc on PlantDoc paper protocol** |
+| **RD2 source-selected (PV val)** | **57.1% ± 0.2** | **0.534** | Defensible selection protocol |
+| SRDR-v2 hard-gate force | 56.4% ± 1.1 | — | Same family; see selective table below |
 
 Per-seed ViT-L @ 518 linear: 55.5% / 53.4% / 55.1%.
 
-JSON dumps (local):  
-`Code/results/nguyen_protocol/vitl14_518.json`, `vitl14_224.json`, `vitb14_224.json`, `vitl_fusion_224.json`, `vitl14_224_nuisance_projection.json`, `best_of_caches.json`.
+### 6.3 SRDR-v2 — selective recognition on PlantDoc (paper protocol)
+
+Confidence + temperature chosen on PlantVillage val only. On PlantDoc, **keep top-c% by confidence** (labels only for metrics).
+
+| Predictor | Force Acc | Sel@80% | Sel@70% | Sel@50% |
+|-----------|-----------|---------|---------|---------|
+| Flat linear | 54.7% | 61.2% | 65.1% | 71.8% |
+| **Hard crop-gate** | **56.4%** | **63.5%** | **67.7%** | **74.6%** |
+| RD2 blend | 56.6% | 63.1% | 65.5% | 72.9% |
+
+JSON: `srdr_v2_vitl14_518.json`. Code: `scripts/srdr_calibrated.py`.
+
+### 6.4 PP2021 — second field set (11,310 apple images; Nguyen protocol)
+
+Same PV-only probes; metrics: **full-27** (cross-crop confusion penalized), **restricted-3** (apple diseases only), retention ρ.
+
+| Method | Full-27 Acc | Restricted-3 | Retention ρ | Sel@70% |
+|--------|-------------|--------------|-------------|---------|
+| Paper DINOv2 frozen (reported) | **58.2%** ± 2.7 | **61.9%** ± 3.5 | ~0.92 | — |
+| Ours flat linear ViT-L@518 | 58.7% ± 1.1 | 59.8% ± 1.3 | 0.980 | 65.1% |
+| **Ours hard-gate ViT-L@518** | **59.7%** ± 1.3 | 59.8% ± 1.3 | **0.998** | **65.5%** |
+| Ours RD2 blend | 56.9% ± 1.7 | 57.1% ± 1.8 | 0.998 | 63.7% |
+
+Index n=11310 (healthy 4624 / scab 4826 / rust 1860).  
+JSON: `pp2021_srdr_vitl14_518.json`. Features: `features/nguyen_protocol/pp2021_apple3_vitl14_518.pt`.
+
+Other PlantDoc JSON dumps:  
+`vitl14_518.json`, `vitl14_224.json`, `vitb14_224.json`, `vitl_fusion_224.json`, `vitl14_224_nuisance_projection.json`, `best_of_caches.json`, `within_crop_rd2_vitl14_518.json`.
 
 ---
 
@@ -227,8 +293,10 @@ JSON dumps (local):
 - Reimplementing DG-PLDR pieces missing from the public repo
 - **Freezing** DINOv2 instead of fine-tuning
 - **Crop gating** on our 28-class / 2,578-image protocol
-- Fair paper-protocol reproduction, then **ViT-L @ 518** (+3.6 pp vs published ViT-B)
-- Hybrid linear+prototype head as a small extra gain on ViT-L @ 518
+- Fair paper-protocol reproduction, then **ViT-L @ 518** (+3.6 pp vs published ViT-B linear)
+- **RD2** → **57.2%** PlantDoc force (+6.1 pp vs 51.1%)
+- **SRDR-v2** selective → **67.7% @70% keep** on PlantDoc (hard-gate)
+- **PP2021** full-27 **59.7%** vs paper 58.2% (hard-gate ViT-L)
 
 ### Did not work (under source-only)
 
@@ -236,14 +304,16 @@ JSON dumps (local):
 - Salient patch pooling and per-crop expert heads (our protocol)
 - GRIT-style **nuisance subspace projection** from PlantVillage background swaps
 - CLIP alone; most multi-backbone fusions (except tiny gains)
-- Crop gate on the paper’s 236-image test (no gain)
+- Tomato specialist search (MLP/salient/pairwise): explorative bumps, but **PV selection does not beat RD2**
+- SRDR-v1 absolute PV thresholds (coverage collapsed to ~10%)
 
 ### Novelty / honesty constraints
 
 - “Bigger frozen backbone” (ViT-L vs paper’s ViT-B) is a **stronger baseline**, not a new algorithm.
-- Multi-backbone fusion and hybrid heads are already studied when **field labels** are available (e.g. Frontiers 2026 fusion paper). Our source-only versions help only marginally.
+- RD2’s force gain is real but mostly **retention**, not solved within-crop disease discrimination.
+- SRDR’s novelty is **selective within-crop commitment / reliability**, not raw Acc alone.
+- On PP2021, restricted-3 is **below** paper (59.8% vs 61.9%) — do not over-claim disease discrimination.
 - HiLeaD / AdapterMoE already cover hierarchical crop→disease routing; crop gate alone is not a novelty claim.
-- Open problem named by the paper and AdapterMoE: **within-crop disease discrimination** under covariate shift. We have not solved it.
 - Never quote in-domain PlantDoc numbers (70–94%) as our transfer accuracy — those train on PlantDoc.
 
 ---
@@ -268,6 +338,11 @@ CUDA_VISIBLE_DEVICES=1 bash scripts/run_nguyen_vitl_tmux.sh      # ViT-B@224 + V
 CUDA_VISIBLE_DEVICES=1 bash scripts/run_nguyen_vitl518_tmux.sh   # ViT-L@518
 CUDA_VISIBLE_DEVICES=0 bash scripts/run_nguyen_fusion_tmux.sh    # CLIP extract + fusion @224
 CUDA_VISIBLE_DEVICES=1 python scripts/nguyen_best_of_caches.py   # multi-scale / hybrid / late fusion
+
+# Locked track — RD2 / SRDR / PP2021 (GPU1 preferred)
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_within_crop_rd2_tmux.sh
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_srdr_v2_tmux.sh
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_pp2021_tmux.sh           # skip download if index+features exist
 ```
 
 **tmux pattern:**
@@ -293,6 +368,14 @@ tmux new-session -d -s nguyen_vitl518 -c /path/to/Agriculture_project/Code \
 | `scripts/nguyen_nuisance_projection.py` | Background-swap nuisance projection |
 | `scripts/nguyen_best_of_caches.py` | Hybrid + late fusion over cached features |
 | `scripts/crop_gate_on_nguyen_features.py` | Crop gate on paper ViT-B features |
+| `scripts/within_crop_rd2.py` | RD2 within-crop / retention–discrimination probe |
+| `scripts/run_within_crop_rd2_tmux.sh` | tmux runner for RD2 (paper + our protocol) |
+| `scripts/srdr_selective.py` | SRDR-v1 (absolute thresholds; superseded) |
+| `scripts/srdr_calibrated.py` | SRDR-v2 calibrated selective (rank coverage) |
+| `scripts/run_srdr_v2_tmux.sh` | tmux runner for SRDR-v2 |
+| `scripts/tomato_within_crop.py` | Tomato specialist search (negative / limited) |
+| `scripts/pp2021_prepare_and_eval.py` | PP2021 download → extract → force/SRDR eval |
+| `scripts/run_pp2021_tmux.sh` | tmux runner for PP2021 pipeline |
 
 DINOv2 weights (local):
 
@@ -310,39 +393,42 @@ CLIP JIT weights used for fusion (machine cache): `~/.cache/clip/ViT-L-14.pt`, `
 Cloned / downloaded (see `Resource/SOURCES.txt`):
 
 - DG-PLDR, PiTLiD, PlantVillage-Dataset (color / grayscale / **segmented**), PlantDoc-Dataset
+- **PP2021** (HuggingFace `timm/plant-pathology-2021` → `Resource/datasets/pp2021/`, n=11310 apple3)
 - Mendeley packs (flowchart link; primary training source remains PlantVillage color)
-- Nguyen et al. frozen-features paper: **no public GitHub** — recipe followed from the paper; reproduction under `Baseline_implementation/Frozen_Foundation_Features_Nguyen_SAT_2026/`
+- FieldPlant (parked backup only)
+- Nguyen et al. frozen-features paper: **no public GitHub** — recipe under `Baseline_implementation/Frozen_Foundation_Features_Nguyen_SAT_2026/`
 
 Key external results that shaped decisions:
 
 - Frozen DINOv2 linear probe ~51% PlantDoc (source-only) — Phase D / G
 - Fine-tuning the foundation backbone collapses field transfer — keep backbone **frozen**
 - High PlantDoc scores from fusion / MoE papers often use **PlantDoc training labels**
-- Paper future work lists DINOv3 / SigLIP 2 and OOD rejection; within-crop confusion remains the main gap
+- Paper’s second field set is **PP2021** (not FieldPlant); within-crop confusion + deployment reliability remain open
 
 ---
 
-## 10. Current status and next principles
+## 10. Current status (locked Dec 2026)
 
-**Status (Dec 2026):**
+**Experimental track vs Nguyen is complete** for PlantDoc + PP2021.
 
-| Protocol | Best method | PlantDoc |
-|----------|-------------|----------|
-| Ours (28 cls, 2,578 imgs) | Frozen ViT-L @ 224 + crop gate | **56.8%** / 0.510 |
-| Paper (27 cls, 236 imgs) | Hybrid ViT-L @ 518 (linear 54.7%) | **55.5%** / 0.515 |
-| Paper published | ViT-B @ 518 linear | 51.1% / 0.495 |
+| Track | Best method | Result |
+|-------|-------------|--------|
+| Our protocol PlantDoc (28 / 2578) | frozen_crop ViT-L@224 | **56.8%** / 0.510 |
+| Paper PlantDoc force (27 / 236) | RD2 blend ViT-L@518 | **57.2%** (linear 54.7%; paper 51.1%) |
+| Paper PlantDoc selective | SRDR-v2 hard-gate | **67.7% @70%** / **74.6% @50%** |
+| PP2021 full-27 | hard-gate ViT-L@518 | **59.7%** ± 1.3 (paper 58.2%) |
+| PP2021 restricted-3 | hard-gate / flat | **59.8%** (paper 61.9% — we are below) |
 
-ResNet / DG-PLDR / CF / lesion / nuisance-projection / most fusion lines are finished historical comparisons.
+**Recommended claim wording:** stronger frozen ViT-L baseline + RD2 retention routing (force Acc) + SRDR selective commitment (reliability); honest that within-crop disease Acc (esp. tomato / apple restricted-3) is not solved.
 
-**If improving further:**
+**If improving further (optional):**
 
-1. Keep **source-only** selection (no PlantDoc for train / early stop / HPO).
+1. Keep **source-only** selection (no field labels for train / early stop / HPO).
 2. Prefer **frozen** foundation features over full fine-tuning.
-3. Target **within-crop disease confusion** (especially tomato), not crop ID.
-4. On our protocol, beat **`frozen_crop` 56.8%**. On the paper protocol, beat **hybrid ViT-L@518 55.5%** (and report linear 54.7% as the protocol-matched baseline).
+3. Optional Acc push: newer frozen backbone (DINOv3) under the same protocols.
+4. Do not mix our-protocol 56.8% with paper-protocol 51.1%/57.2%.
 5. Web novelty-check **before** implementing a new method.
-6. Do not mix the two protocols’ percentages in a single claim.
-7. Long jobs → **tmux**; check free GPU memory on this shared machine first.
+6. Long jobs → **tmux**; check free GPU memory on this shared machine first.
 
 ---
 
@@ -360,13 +446,37 @@ python scripts/collect_results.py
 ```
 
 Useful tmux sessions (historical / recent):  
-`plantdg_frozen`, `plantdg_hybrid`, `plantdg_experts`, `nguyen_vitl`, `nguyen_vitl518`, `nguyen_fusion`, `nguyen_nuisance`, `nguyen_best`.
+`plantdg_frozen`, `plantdg_hybrid`, `plantdg_experts`, `nguyen_vitl`, `nguyen_vitl518`, `nguyen_fusion`, `nguyen_nuisance`, `nguyen_best`, `within_crop_rd2`, `srdr_v2`, `pp2021`.
 
 ```bash
-tmux attach -t nguyen_vitl518
+tmux attach -t pp2021
 # detach: Ctrl-b then d
+```
+
+Paper-protocol quick runs:
+
+```bash
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_srdr_v2_tmux.sh
+CUDA_VISIBLE_DEVICES=1 bash scripts/run_pp2021_tmux.sh   # skip download if index+features exist
 ```
 
 ---
 
-*Last README update: Dec 2026 — documented both protocols; paper-protocol ViT-L@518 linear 54.7% / hybrid 55.5% (beats published 51.1%); our-protocol best remains frozen_crop 56.8%; nuisance projection and most fusions recorded as negative or marginal results.*
+## 12. FieldPlant dataset (parked — backup only, not active)
+
+**Status (Dec 2026):** Downloaded and documented, then **deferred**. Base paper’s second field set is **PP2021** (completed in §6.4), not FieldPlant.
+
+**Backup before download:**  
+- Directory: `/DATA/ramendra_2511ai39/backups/Agriculture_project_code_20261203_173536`  
+- Git tag: `backup-before-fieldplant-20261203_173536`  
+- README commit: `5875f08`
+
+**What it is:** IEEE Access 2023 Cameroon field set (~5,170 images, corn / cassava / tomato). Local Roboflow COCO v11 at `Resource/datasets/fieldplant/` (~5.6 GB, gitignored). Overlap map: `Code/data/class_maps/fieldplant_overlap.json` (~6 confident PV classes).
+
+**If reopened later:** evaluation-only on the overlapping classes with the frozen PlantVillage probe — never train on FieldPlant under a source-only claim.
+
+**Security:** rotate any Roboflow key that was pasted in chat; never commit keys.
+
+---
+
+*Last README update: Dec 2026 — locked results vs Nguyen: PlantDoc RD2 **57.2%** / SRDR **67.7%@70%**; PP2021 hard-gate full-27 **59.7%** (paper 58.2%); our-protocol frozen_crop **56.8%**. FieldPlant parked.*

@@ -1,0 +1,77 @@
+{
+  "dataset": "FieldPlant",
+  "source": "https://universe.roboflow.com/plant-disease-detection/fieldplant",
+  "paper": "10.1109/ACCESS.2023.3263042",
+  "local_path": "Resource/datasets/fieldplant",
+  "role": "optional_second_field_target_evaluation_only",
+  "notes": [
+    "Do NOT train on FieldPlant if the claim is PlantVillage source-only.",
+    "Roboflow v11 COCO export landed as a single train/ folder (5156 images, 8580 leaf boxes).",
+    "Cassava has no PlantVillage counterpart — excluded.",
+    "Ambiguous tomato names (Brown Spots, blight leaf, bacterial wilt) are excluded until a pathologist-aligned map is agreed.",
+    "Corn Healthy is not in our 28-class PlantVillage↔PlantDoc map."
+  ],
+  "confident_overlap": [
+    {
+      "fieldplant": "Corn Gray leaf spot",
+      "our_28": "corn_gray_leaf_spot",
+      "nguyen_27": "Corn_Gray_leaf_spot",
+      "approx_boxes": 54
+    },
+    {
+      "fieldplant": "Corn leaf blight",
+      "our_28": "corn_northern_leaf_blight",
+      "nguyen_27": "Corn_Leaf_Blight",
+      "approx_boxes": 1652
+    },
+    {
+      "fieldplant": "Corn rust leaf",
+      "our_28": "corn_common_rust",
+      "nguyen_27": "Corn_rust",
+      "approx_boxes": 49
+    },
+    {
+      "fieldplant": "Tomato healthy",
+      "our_28": "tomato_healthy",
+      "nguyen_27": "Tomato_healthy",
+      "approx_boxes": 279
+    },
+    {
+      "fieldplant": "Tomato leaf mosaic virus",
+      "our_28": "tomato_mosaic_virus",
+      "nguyen_27": "Tomato_mosaic_virus",
+      "approx_boxes": 19
+    },
+    {
+      "fieldplant": "Tomato leaf yellow virus",
+      "our_28": "tomato_yellow_leaf_curl",
+      "nguyen_27": "Tomato_Yellow_Virus",
+      "approx_boxes": 115,
+      "caveat": "Name match is approximate (TYLCV-style); confirm before paper claims."
+    }
+  ],
+  "excluded_ambiguous_or_unmapped": [
+    "Cassava Bacterial Blight",
+    "Cassava Brown Leaf Spot",
+    "Cassava Healthy",
+    "Cassava Mosaic",
+    "Cassava Root Rot",
+    "Corn Brown Spots",
+    "Corn Charcoal",
+    "Corn Chlorotic Leaf Spot",
+    "Corn Healthy",
+    "Corn Insects Damages",
+    "Corn Mildew",
+    "Corn Purple Discoloration",
+    "Corn Smut",
+    "Corn Streak",
+    "Corn Stripe",
+    "Corn Violet Decoloration",
+    "Corn Yellow Spots",
+    "Corn Yellowing",
+    "Tomato Brown Spots",
+    "Tomato bacterial wilt",
+    "Tomato blight leaf",
+    "leaves"
+  ]
+}

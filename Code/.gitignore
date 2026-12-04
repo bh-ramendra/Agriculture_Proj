@@ -1,6 +1,7 @@
 checkpoints/
 logs/
-results/
+results/**
+!results/LOCKED_RESULTS.md
 __pycache__/
 *.pyc
 .pytest_cache/
