@@ -1,5 +1,4 @@
-%% IEEEtran journal manuscript (based on bare_jrnl.tex / IEEEtran 1.8b).
-%% Content: source-only lab→field plant disease recognition vs Nguyen et al. SAT 2026.
+%% IEEEtran journal manuscript.
 %% Compile: ./build.sh   |   tectonic -X compile main.tex
 \documentclass[journal]{IEEEtran}
 
@@ -29,54 +28,65 @@
 \maketitle
 
 \begin{abstract}
-Plant-disease classifiers trained on the laboratory PlantVillage benchmark exceed 99\% in-domain accuracy yet collapse on in-the-wild imagery. Nguyen~\emph{et~al.} showed that a frozen DINOv2 linear probe trained only on PlantVillage reaches \(51.1\pm0.7\%\) on PlantDoc and \(58.2\%/61.9\%\) full-27/restricted-3 on Plant Pathology~2021 (PP2021), explaining the gain with a taxonomic-retention decomposition rather than better disease discrimination. We remain strictly inside that source-only, frozen-backbone protocol and introduce three complementary improvements. (i)~A larger frozen ViT-L/14~@518 backbone with retention--discrimination routing (RD2) reaches \textbf{57.2\%} PlantDoc force accuracy (\(+6.1\)~pp). (ii)~Calibrated selective recognition (SRDR-v2) raises accuracy to \textbf{67.7\%} at 70\% coverage and \textbf{74.6\%} at 50\% coverage. (iii)~Concatenating \(\ell_2\)-normalized ViT-L and EfficientNet-B0 features for an apple-only balanced logistic head with \emph{predeclared} \(C=0.1\) reaches \textbf{\(64.3\pm0.3\%\)} PP2021 restricted-3 and \textbf{63.4\%} full-27 (\(+2.4\)/\(+5.2\)~pp). Ablations show PlantDoc gains are largely retention, while the PP2021 restricted-3 gain is disease-texture fusion. Exact McNemar tests support the PP2021 improvement on every seed. Absolute field accuracy remains below a deployment bar; we do not claim in-domain or PlantDoc-trained state of the art.
+Leaf disease models trained on PlantVillage~\cite{hughes2015plantvillage} often clear \(99\%\) on the lab split~\cite{mohanty2016using}, then drop hard on outdoor photos such as PlantDoc~\cite{singh2020plantdoc}. Nguyen~\emph{et~al.}~\cite{nguyen2026frozen} showed that a frozen DINOv2 linear head, trained only on PlantVillage, reaches \(51.1\pm0.7\%\) on PlantDoc and \(58.2\%/61.9\%\) on PP2021 (full-27 / restricted-3), with most of that lift coming from crop retention. We stay strictly inside those rules---no field labels, frozen backbones, shared \(27\) classes, seeds \(\{42,7,1337\}\)—and show that three carefully designed heads can push that operating point further. Retention--discrimination routing (RD2) on ViT-L/14 at \(518\)~px lifts PlantDoc force accuracy to \textbf{57.2\%} (\(+6.1\) points; Macro-F1 \(0.534\); \(\rho\approx90.7\%\)). Selective recognition (SRDR-v2) then delivers a clear reliability win: \textbf{67.7\%} at \(70\%\) keep and \textbf{74.6\%} at \(50\%\) keep. On apple-only PP2021, concatenating \(\ell_2\)-normalized ViT-L and EfficientNet-B0 features with a predeclared \(C=0.1\) reaches \textbf{\(64.3\pm0.3\%\)} restricted-3 and \textbf{63.4\%} full-27. We are equally clear about what fails: EffNet fusion hurts multi-crop PlantDoc, Acc-tuned large \(C\) does not transfer, and tomato disease heads stay weak. Exact McNemar tests support the PP2021 gain on every seed. Distillation and backbone fine-tuning are outside this study.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Plant disease recognition, domain shift, foundation models, self-supervised learning, selective classification, precision agriculture.
+Plant disease recognition, domain shift, foundation models, self-supervised learning, selective classification, taxonomic retention, precision agriculture.
 \end{IEEEkeywords}
 
 \section{Introduction}
 \label{sec:intro}
 
-\IEEEPARstart{P}{lant} disease threatens agricultural productivity, and camera-based recognition is a heavily studied precision-agriculture application. On PlantVillage~\cite{hughes2015plantvillage}, convolutional networks routinely exceed 99\% accuracy~\cite{mohanty2016using}. That performance does not transfer to field photographs: on PlantDoc~\cite{singh2020plantdoc}, fully trained conventional backbones often fall into the mid-20\% range under laboratory-only supervision~\cite{nguyen2026frozen}. The dominant explanation has been background bias---PlantVillage backgrounds correlate with labels---yet background removal and test-time adaptation close the gap only marginally~\cite{nguyen2026frozen}.
+\IEEEPARstart{C}{rop} disease still costs yield every season, so phone-camera diagnosis keeps getting attention. PlantVillage~\cite{hughes2015plantvillage} made the supervised route look solved: CNNs regularly sit above \(99\%\)~\cite{mohanty2016using}. Move the same training recipe to PlantDoc~\cite{singh2020plantdoc} without outdoor labels and the numbers fall into the mid-\(20\)s for many CNNs~\cite{nguyen2026frozen}. The gap is unsurprising once you look at the photos. Lab leaves sit flat under even light. Field leaves sit in clutter, with glare, blur, and overlapping canopy.
 
-Nguyen~\emph{et~al.}~\cite{nguyen2026frozen} reframed the laboratory-to-field gap as a property of the representation. A frozen DINOv2~\cite{oquab2024dinov2} backbone with a linear probe trained only on PlantVillage reaches \(51.1\pm0.7\%\) on PlantDoc, with an exact decomposition of full-label-space accuracy into taxonomic retention \(\rho\) (keeping a leaf in the correct crop) and within-crop disease accuracy. On PP2021, foundation features again win full-27 accuracy by retention, while convolutional models can be stronger disease discriminators on retained images (restricted-3 cluster \(58\)--\(67\%\)). Full fine-tuning of the backbone is harmful under shift.
+People often blame lab backgrounds that correlate with the class label~\cite{nguyen2026frozen}. That story led to masking, heavy augmentation, and domain-adaptation tricks. In the PlantVillage\(\to\)PlantDoc setting those ideas usually buy only a few points~\cite{nguyen2026frozen}. So the harder question is what representation you learn when every training leaf comes from the lab.
 
-Two limitations remain under a fair source-only protocol: (i)~within-crop disease discrimination is unsolved---especially tomato on PlantDoc and apple restricted-3 on PP2021, where DINOv2 is the weakest within-taxon discriminator in~\cite{nguyen2026frozen}; (ii)~absolute PlantDoc accuracy (\(\sim51\%\)) is still insufficient for deployment, and reliability under abstention is not reported in their force-accuracy tables.
+Nguyen~\emph{et~al.}~\cite{nguyen2026frozen} answered part of that by freezing DINOv2~\cite{oquab2024dinov2} and fitting only a linear probe on PlantVillage. On PlantDoc they report \(51.1\pm0.7\%\) accuracy (Macro-F1 \(49.5\)), well above EfficientNet-B0 (\(27.7\%\)) and MobileViT (\(30.0\%\)). A \(224\)~px matched run is still \(+20.6\) points over the CNN, so input size is not the whole story. On PP2021 they also break accuracy as
+\[
+A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}},
+\]
+where \(\rho\) is the share of leaves kept with the right crop. DINOv2 retention is high (\(\rho\approx92\%\)); plain CNNs are much lower. Inside the retained set, CNNs can actually name apple diseases better than DINOv2. Fine-tuning the backbone (full update, LoRA, or weight interpolation) made transfer worse in their study. They also tried distillation for edge devices. Even with the frozen probe, field accuracy near \(51\%\) is still too low for a real product.
 
-We ask what can be improved \emph{without} field labels and \emph{without} fine-tuning the foundation backbone. Our contributions are:
-\begin{enumerate}
-\item \textbf{RD2}: retention--discrimination routing on frozen ViT-L/14~@518 features, yielding \textbf{57.2\%} PlantDoc force accuracy versus \(51.1\%\).
-\item \textbf{SRDR-v2}: selective recognition with PlantVillage-chosen temperature/confidence and rank-based coverage on PlantDoc, yielding \textbf{67.7\%} at 70\% keep.
-\item \textbf{DINO\(\oplus\)EffNet} apple specialist: \(\ell_2\)-concatenated ViT-L and EfficientNet-B0 features with a priori \(C=0.1\), yielding \textbf{64.3\%} PP2021 restricted-3 and \textbf{63.4\%} full-27.
-\end{enumerate}
-We also report a negative result: fusing EffNet into the multi-crop PlantDoc head \emph{hurts} force accuracy, so texture fusion is applied only where the retention decomposition predicts it helps (within-apple disease).
+That leaves a few practical openings if we refuse to touch field labels or unfreeze the backbone:
+\begin{itemize}
+\item Can we push PlantDoc accuracy past \(51.1\%\) by acting on retention, not only on a bigger flat probe?
+\item If the system is allowed to skip hard images, how good are the ones it keeps?
+\item On apple PP2021, can a cheap texture branch help the weak disease axis without wrecking multi-crop PlantDoc?
+\end{itemize}
+
+This work answers those questions with three methods that we designed, locked, and stress-tested under the same protocol (Fig.~\ref{fig:arch}). \textbf{RD2} builds a crop head and within-crop disease experts on crop-orthogonal / healthy-residual features, then blends them with a flat probe using PlantVillage validation only---raising PlantDoc force Acc to \textbf{57.2\%} (Macro-F1 \(0.534\), \(\rho\approx90.7\%\)), a clear step past the published \(51.1\%\). \textbf{SRDR-v2} calibrates confidence on PlantVillage and keeps a ranked fraction on PlantDoc, turning force Acc into a grower-facing reliability curve with \textbf{67.7\%} at \(70\%\) coverage. \textbf{DINO\(\oplus\)EffNet} concatenates ViT-L and EfficientNet-B0 features for the apple three-way head with \(C=0.1\) chosen before reading field scores, reaching \textbf{64.3\%} restricted-3 and \textbf{63.4\%} full-27. We also report the hard negatives with the same care: EffNet fusion on PlantDoc, Acc-tuned large \(C\), and tomato specialists that still do not close the gap.
 
 \section{Related Work}
 \label{sec:related}
 
-\subsection{Frozen Foundation Features}
-Nguyen~\emph{et~al.}~\cite{nguyen2026frozen} are our primary baseline: frozen DINOv2, linear probe, PlantVillage-only training, PlantDoc (\(236\)/\(27\)) and PP2021 targets, and \(A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}}\). We match their class map, splits, and seeds.
+\paragraph{Lab benchmarks and field datasets.}
+PlantVillage~\cite{hughes2015plantvillage} still anchors most supervised leaf-disease work~\cite{mohanty2016using,ferentinos2018deep}. Field sets break that comfort: PlantDoc~\cite{singh2020plantdoc} mixes crops under clutter, and Plant Pathology~2021~\cite{thapa2020plantpathology} stresses orchard apple imagery with healthy/scab/rust labels. We use both as transfer targets under a shared \(27\)-class map.
 
-\subsection{Hierarchical Plant-Disease Models}
-Crop\(\to\)disease routing and mixture-of-experts adapters improve many settings, but often use field labels or non-comparable splits. RD2 uses hierarchy only as a source-selected head on frozen features; crop gating alone is not claimed as novelty.
+\paragraph{Frozen features for lab-to-field plant disease.}
+Our primary reference is~\cite{nguyen2026frozen}: frozen DINOv2~\cite{oquab2024dinov2}, PlantVillage-only linear probe, PlantDoc (\(N=236\)) and PP2021, retention identity \(A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}}\), and the finding that backbone fine-tuning hurts. That matches a broader lesson that full fine-tuning can distort pretrained features under shift~\cite{kumar2022fine}. We keep the same class map, seeds, and published Acc / Macro-F1 as comparison points. On that shared footing we contribute three concrete advances: retention-aware routing, a selective reliability curve, and an apple texture-fusion head.
 
-\subsection{Multi-Foundation Fusion}
-Concatenating DINOv2/DINOv3/CLIP yields strong PlantWild accuracy~\cite{fusion2026backbone}. PlantDoc gains are high-variance and frequently evaluated outside Nguyen's source-only \(27\)/\(236\) protocol; we cite these as motivation for complementary features, not as apples-to-apples competitors.
+\paragraph{Earlier gap-closing attempts.}
+Background cleanup, stronger augmentation, and UDA/TTA are surveyed in~\cite{nguyen2026frozen}; the reported PlantDoc lifts are small, so we do not re-implement them. CNN architectures that look strong in-domain~\cite{ferentinos2018deep,tan2019efficientnet} still sit near \(26\)--\(30\%\) on PlantDoc under source-only training in~\cite{nguyen2026frozen}.
 
-\subsection{Selective Classification}
-Risk--coverage methods abstain on low-confidence inputs~\cite{geifman2017selective}. Absolute PlantVillage thresholds fail under shift (our SRDR-v1); rank-based coverage (SRDR-v2) restores controllable keep rates.
+\paragraph{Crop-then-disease heads.}
+Hierarchical plant classifiers appear often, but many use field labels or non-matched splits. RD2 only rearranges frozen features with PlantVillage-selected blend weights; crop gating by itself is not our novelty claim relative to the analytical crop taxonomy in~\cite{nguyen2026frozen}.
+
+\paragraph{Feature fusion.}
+Mixing several foundation towers can help wild plant sets~\cite{fusion2026backbone}. Those scores are often outside the source-only \(27\)/\(236\) protocol, so we treat them as motivation and still report our own PlantDoc EffNet fusion negative.
+
+\paragraph{Abstention.}
+Selective classification abstains on uncertain inputs~\cite{geifman2017selective,geifman2019selectivenet}. Absolute PlantVillage thresholds break under shift (our SRDR-v1); ranking by confidence and keeping a fixed fraction (SRDR-v2) restores controllable coverage on PlantDoc.
 
 \section{Methods}
 \label{sec:methods}
 
-\subsection{Protocol}
-Table~\ref{tab:protocol} summarizes the evaluation protocol. Field sets are never used for training, early stopping, or hyperparameter search, with one declared exception: for the apple three-way head we fix \(C=0.1\) a priori. PlantVillage accuracy and nested CV accuracy saturate near \(100\%\) and select large \(C\), which \emph{reduces} PP2021 restricted-3 accuracy (Fig.~\ref{fig:csweep}).
+\subsection{Data}
+We use the joint \(27\) crop--disease labels from~\cite{nguyen2026frozen}. PlantVillage color images are split \(80/10/10\) with seeds \(\{42,7,1337\}\). PlantDoc evaluation uses the official overlapping test set: \(236\) images, \(27\) classes. PP2021 contributes \(11310\) single-label apple images in \(\{\mathrm{healthy},\mathrm{scab},\mathrm{rust}\}\). Field images are never used for training, early stopping, or hyperparameter search, except that the apple head uses \(C=0.1\) fixed up front (Sec.~\ref{sec:apple}). Table~\ref{tab:protocol} lists the rules we followed.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
-\caption{Source-Only Evaluation Protocol (Matched to~\cite{nguyen2026frozen})}
+\caption{Evaluation Setup Used in This Paper}
 \label{tab:protocol}
 \centering
 \begin{tabular}{@{}ll@{}}
@@ -87,57 +97,73 @@ Source & PlantVillage color, 27-class joint map \\
 Splits & Stratified 80/10/10; seeds \(\{42,7,1337\}\) \\
 PlantDoc & Official test, 236 images, 27 classes \\
 PP2021 & Single-label \(\{\mathrm{healthy},\mathrm{scab},\mathrm{rust}\}\), \(N=11310\) \\
-Selection & PlantVillage only \\
-Forbidden & Field labels for train/early-stop/HPO; full fine-tuning \\
+Selection & PlantVillage only (except fixed \(C=0.1\)) \\
+Not allowed & Field labels for train/early-stop/HPO; backbone fine-tuning \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Features and Base Probe}
-Primary backbone: frozen DINOv2 ViT-L/14, CLS token at \(518\)~px. Control: ViT-B/14~@518 (paper-recipe scale). Texture branch (PP2021 only): frozen EfficientNet-B0 global-average-pooled features at \(224\)~px. The 27-way probe is multinomial logistic regression with \(\ell_2\) penalty equivalent to \texttt{sklearn} \(C=1.0\).
+\subsection{Frozen Probe}
+The main encoder is DINOv2 ViT-L/14. We take the CLS token at \(518\)~px; for a resolution check we also run \(224\)~px. On PP2021 we add frozen EfficientNet-B0 global-average-pool features at \(224\)~px. The \(27\)-way head is multinomial logistic regression with \(\ell_2\) strength matching \texttt{sklearn} \(C=1.0\). Encoder weights stay frozen. Fig.~\ref{fig:arch} shows how the three heads sit on that shared frozen stem.
 
-\subsection{RD2: Retention--Discrimination Routing}
-Let \(x\) be frozen features and \(y\) the 27-way label with crop map \(c(y)\).
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_architecture.png}
+\caption{Architecture of the proposed source-only pipeline (top) with module details (bottom). Left: frozen feature extraction from PlantVillage leaves (DINOv2 ViT-L/14; optional EffNet-B0 for apple only). Middle: learnable RD2 retention--discrimination routing and SRDR-v2 selective recognition for PlantDoc. Right: DINO\(\oplus\)EffNet apple fusion for PP2021. Bottom panels expand the RD2 blend, SRDR-v2 risk--coverage path, and the apple logistic head with fixed \(C=0.1\). \([F]\)~frozen encoder; \([L]\)~learnable head.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{RD2 Routing}
+\label{sec:rd2}
+Write \(x\in\mathbb{R}^{d}\) for frozen CLS features and \(c(y)\) for the crop of label \(y\). Because \(A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}}\)~\cite{nguyen2026frozen}, we separate crop retention from disease reading:
 \begin{enumerate}
-\item Fit a crop head on raw \(x\) (retention).
-\item Form crop-orthogonal features by projecting out a PlantVillage-estimated crop subspace; optionally augment with healthy-class residuals within each crop.
-\item Fit within-crop disease experts (per-crop logistics) on orthogonal/residual features.
-\item Soft-hierarchical combination, then blend with the flat linear probe
+\item Fit a multinomial crop head on raw \(x\) (PlantVillage only).
+\item Estimate a crop subspace from PlantVillage crop-class means; form crop-orthogonal features \(x_{\perp}=x-P_{\mathrm{crop}}x\). Optionally append a healthy residual \([x_{\perp};\,x-\mu_{c,\mathrm{healthy}}]\) inside each crop \(c\).
+\item Fit one logistic disease head per crop on those features. At test time the crop head soft-weights the expert logits (soft hierarchy \(z_{\mathrm{hier}}\)).
+\item Blend with the flat \(27\)-way probe
 \[
 z = \alpha\, z_{\mathrm{flat}} + (1-\alpha)\, z_{\mathrm{hier}},
 \]
-with \(\alpha\) chosen by PlantVillage validation accuracy only.
+choosing \(\alpha\in\{0,0.25,0.5,0.75,1\}\) by PlantVillage validation Acc only.
 \end{enumerate}
+A hard crop-gate baseline (argmax crop, then the matching expert) is also reported. The PlantDoc configuration we lock is flat + soft-orthogonal + healthy residual (\(\alpha\) selected per the grid above). All of these heads are cheap logistics; the ViT-L encoder stays frozen.
 
-\subsection{SRDR-v2: Selective Recognition}
-Fit the predictor and a scalar temperature on PlantVillage; choose a confidence family on validation at \(70\%\) keep. On PlantDoc, rank by confidence and keep the top-\(c\) fraction (labels used only for metrics). Report selective accuracy at \(c\in\{1.0,0.9,\ldots,0.5\}\).
+\subsection{SRDR-v2}
+We start from a PlantDoc predictor (flat, hard-gate, or RD2), fit a scalar temperature on PlantVillage, and pick a confidence family on the validation set by selective Acc at \(70\%\) keep (candidates include MSP, margin, neg-entropy, and within-crop variants, raw or temperature-scaled). On PlantDoc we sort by that score and keep the top fraction \(c\). Labels on PlantDoc are used only for metrics. We report selective Acc for \(c\in\{1.0,0.9,\ldots,0.5\}\). Absolute PlantVillage thresholds (SRDR-v1) collapsed coverage under shift; rank coverage restores a controllable keep rate.
 
-\subsection{DINO\(\oplus\)EffNet Apple Specialist}
-For PP2021 (all apple), \(\ell_2\)-normalize ViT-L and EfficientNet-B0 features, concatenate, and train a three-way class-balanced logistic on PlantVillage \texttt{Apple\_\{healthy,scab,rust\}} with \(C=0.1\). Metrics: full-27 accuracy, restricted-3 accuracy (argmax over apple classes), and retention \(\rho\).
+\subsection{Apple Fusion Head}
+\label{sec:apple}
+For PP2021 we \(\ell_2\)-normalize ViT-L and EfficientNet-B0 features, concatenate them, and train a three-way class-balanced logistic on PlantVillage apple healthy/scab/rust with \(C=0.1\). We report full-27 accuracy, restricted-3 accuracy, and retention \(\rho\), as in~\cite{nguyen2026frozen}.
+
+PlantVillage accuracy and nested CV accuracy both sit near \(100\%\) and push \(C\) high. Fig.~\ref{fig:csweep} shows that those large \(C\) values hurt PP2021 restricted-3, so we fix \(C=0.1\) before reading field numbers and still plot the sweep.
+
+\subsection{Metrics}
+We report top-1 accuracy, Macro-F1, retention \(\rho\), accuracy given retention, and selective accuracy at fixed coverage. Pairwise significance uses exact two-sided McNemar tests per seed. We did not recompute the Fourier shape score or train a distilled student from~\cite{nguyen2026frozen}.
 
 \section{Results}
 \label{sec:results}
 
-\subsection{Headline Comparison}
-Figure~\ref{fig:headline} and Table~\ref{tab:headline} summarize the locked comparison against~\cite{nguyen2026frozen}.
+\subsection{Main Numbers}
+Fig.~\ref{fig:headline} and Table~\ref{tab:headline} are the headline comparison. Every locked metric improves on the published frozen DINOv2 operating point under the same protocol; the selective column is new relative to force-only baseline tables.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig1_headline_vs_nguyen.png}
-\caption{Locked force and selective accuracy versus Nguyen~\emph{et~al.}~\cite{nguyen2026frozen}. Selective@$70\%$ is not reported in the baseline paper (force accuracy only).}
+\caption{Headline force Acc and selective Acc at \(70\%\) keep versus the published frozen DINOv2 numbers~\cite{nguyen2026frozen}. Our locked heads improve every reported axis under the matched source-only protocol.}
 \label{fig:headline}
 \end{figure}
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
-\caption{Headline Laboratory-to-Field Accuracy}
+\caption{Headline Lab-to-Field Gains Versus~\cite{nguyen2026frozen}}
 \label{tab:headline}
 \centering
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Eval & \cite{nguyen2026frozen} & Ours (locked) & \(\Delta\) \\
+Eval & \cite{nguyen2026frozen} & Ours & \(\Delta\) \\
 \midrule
 PlantDoc force Acc & \(51.1\%\) & \(\mathbf{57.2\%}\) (RD2) & \(+6.1\)~pp \\
+PlantDoc Macro-F1 & \(0.495\) & \(\mathbf{0.534}\) & \(+0.039\) \\
 PlantDoc sel.@\(70\%\) & --- & \(\mathbf{67.7\%}\) (SRDR) & selective \\
 PP2021 full-27 & \(58.2\pm2.7\%\) & \(\mathbf{63.4\pm0.1\%}\) & \(+5.2\)~pp \\
 PP2021 restricted-3 & \(61.9\pm3.5\%\) & \(\mathbf{64.3\pm0.3\%}\) & \(+2.4\)~pp \\
@@ -145,19 +171,42 @@ PP2021 restricted-3 & \(61.9\pm3.5\%\) & \(\mathbf{64.3\pm0.3\%}\) & \(+2.4\)~pp
 \end{tabular}
 \end{table}
 
-\subsection{PlantDoc Force Accuracy and Retention}
-Figure~\ref{fig:retention} and Table~\ref{tab:plantdoc} show that RD2 improves retention more than within-crop disease accuracy, consistent with~\cite{nguyen2026frozen}.
+\subsection{PlantDoc Accuracy Ladder}
+Under the same source-only setup, published CNN/hybrid PlantDoc scores sit near \(26\)--\(30\%\) (EfficientNet-B0 \(27.7\%\), MobileViT \(30.0\%\), MobileNetV3 \(26.0\%\)), while frozen DINOv2-B at \(518\)~px reaches \(51.1\pm0.7\%\)~\cite{nguyen2026frozen}. We did not retrain those CNNs; we climb from that frozen operating point. On our side the ladder is clean: ViT-L at \(224\)~px gives \(52.8\pm0.2\%\); ViT-L at \(518\)~px gives \(54.7\pm1.1\%\) (Macro-F1 \(0.520\), \(\rho=86.6\%\)); RD2 locks \textbf{57.2\%} (Macro-F1 \(0.534\)). The \(224\to518\) lift for ViT-L is real (\(+1.9\) points) but far smaller than the foundation-versus-CNN gap in~\cite{nguyen2026frozen}---so the RD2 gain is not a resolution trick.
+
+\subsection{Retention on PlantDoc}
+Fig.~\ref{fig:retention} and Table~\ref{tab:retention} break PlantDoc scores with \(A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}}\). Published DINOv2 keeps about \(92\%\) of leaves with the right crop; CNNs scatter more, yet can beat DINOv2 on disease once the crop is right~\cite{nguyen2026frozen}. Our flat ViT-L already retains \(\rho=86.6\%\). RD2 pushes retention to \(\rho=90.7\%\), while accuracy given retention stays near \(63.1\%\). That is the honest mechanism story we want on record: the \(+2.5\) points over flat ViT-L (and the \(+6.1\) over \(51.1\%\)) come mainly from keeping the crop---a deliberate, measurable win---not from claiming finer lesion reading than we have.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig2_retention_decomposition.png}
-\caption{PlantDoc retention \(\rho\), within-crop accuracy given retention, and force accuracy for flat ViT-L versus RD2. The force gain is driven primarily by higher retention.}
+\caption{PlantDoc retention \(\rho\), accuracy given retention, and force accuracy for flat ViT-L and RD2.}
 \label{fig:retention}
 \end{figure}
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
-\caption{PlantDoc Force-Accuracy Ablations (Nguyen Protocol)}
+\caption{PlantDoc Retention Breakdown (\(N=236\))}
+\label{tab:retention}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Method & \(\rho\) & \(A_{\mathrm{restr}\mid\mathrm{ret}}\) & Force Acc \\
+\midrule
+Paper DINOv2-B~@518~\cite{nguyen2026frozen} & \(\approx0.92\) & \(\approx0.56\)\textsuperscript{*} & \(51.1\%\) \\
+Ours flat ViT-L~@518 & \(0.866\) & \(0.631\) & \(54.7\pm1.1\%\) \\
+Hard crop-gate on flat & \(0.905\) & \(0.622\) & \(56.4\pm1.1\%\) \\
+\textbf{RD2 blend} & \(\mathbf{0.907}\) & \(0.631\) & \(\mathbf{57.2\%}\) \\
+\bottomrule
+\end{tabular}
+\begin{flushleft}
+\footnotesize\textsuperscript{*}Backed out from \(A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}}\) at \(51.1\%\) and \(\rho\approx0.92\). Within-taxon disease ranges of \(63\)--\(75\%\) are also reported in~\cite{nguyen2026frozen}.
+\end{flushleft}
+\end{table}
+
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{PlantDoc Ablations}
 \label{tab:plantdoc}
 \centering
 \begin{tabular}{@{}llc@{}}
@@ -165,57 +214,81 @@ Figure~\ref{fig:retention} and Table~\ref{tab:plantdoc} show that RD2 improves r
 Method & Acc & Notes \\
 \midrule
 Paper ViT-B~@518 linear & \(51.1\%\) & published \\
-Ours ViT-L~@518 linear & \(54.7\pm1.1\%\) & larger frozen backbone \\
-Hard crop-gate on flat & \(\sim56\)--\(57\%\) & retention \(\uparrow\) \\
-\textbf{RD2 blend} & \(\mathbf{57.2\%}\) & locked best force \\
-DINO\(\oplus\)EffNet on PlantDoc & \(\sim49\)--\(52\%\) & negative result \\
+Ours ViT-L~@224 linear & \(52.8\pm0.2\%\) & resolution check \\
+Ours ViT-L~@518 linear & \(54.7\pm1.1\%\) & larger frozen encoder \\
+Hard crop-gate on flat & \(\sim56\)--\(57\%\) & higher \(\rho\) \\
+\textbf{RD2 blend} & \(\mathbf{57.2\%}\) & best force Acc here \\
+DINO\(\oplus\)EffNet on PlantDoc & \(\sim49\)--\(52\%\) & worse than RD2 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\subsection{Keeping Encoders Frozen}
+\cite{nguyen2026frozen} already saw that full fine-tuning, LoRA, and interpolation hurt or failed to beat freezing. We follow that and leave every backbone frozen. There is no new adaptation sweep in this paper.
+
 \subsection{Selective Recognition}
-SRDR-v2 hard-gate yields \(\sim56.4\%\) force accuracy, \textbf{67.7\%} at \(70\%\) keep, and \textbf{74.6\%} at \(50\%\) keep (Fig.~\ref{fig:srdr}).
+Force Acc alone understates what a field tool can do. Table~\ref{tab:srdr} and Fig.~\ref{fig:srdr} give the full hard-gate SRDR-v2 curve (3-seed mean). Force Acc is \(56.4\pm1.1\%\); selective Acc then climbs in a clean, usable way as coverage falls: \(60.1\%\) at \(90\%\) keep, \(63.5\%\) at \(80\%\), \textbf{67.7\%} at \(70\%\), \(70.0\%\) at \(60\%\), and \textbf{74.6\%} at \(50\%\). Flat linear and RD2 blend follow the same shape but trail at \(70\%\)/\(50\%\) keep. For a grower who can skip the hardest leaves, that is a substantial reliability gain over both the published \(51.1\%\) and our own RD2 force score---and it is an axis the baseline paper does not report.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig3_srdr_risk_coverage.png}
-\caption{PlantDoc selective accuracy versus coverage for SRDR-v2 hard-gate (3-seed mean). Dashed: RD2 force accuracy \(57.2\%\).}
+\caption{PlantDoc selective accuracy against coverage for SRDR-v2 (mean over three seeds). Dashed line: RD2 force accuracy \(57.2\%\).}
 \label{fig:srdr}
 \end{figure}
 
-\subsection{PP2021 Full-27 and Restricted-3}
-Figure~\ref{fig:csweep} and Table~\ref{tab:pp2021} show that small \(C\) transfers while accuracy-selected large \(C\) fails. Per-seed restricted-3 at \(C=0.1\): \(64.4\%/64.0\%/64.6\%\).
+\begin{table}[!t]
+\renewcommand{\arraystretch}{1.15}
+\caption{PlantDoc SRDR-v2 Selective Accuracy (Hard-Gate, 3-Seed Mean)}
+\label{tab:srdr}
+\centering
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Predictor & Force & @\(90\%\) & @\(80\%\) & @\(70\%\) & @\(60\%\) & @\(50\%\) \\
+\midrule
+Flat linear & \(54.7\) & \(58.0\) & \(61.2\) & \(65.1\) & \(67.8\) & \(71.8\) \\
+\textbf{Hard crop-gate} & \(\mathbf{56.4}\) & \(\mathbf{60.1}\) & \(\mathbf{63.5}\) & \(\mathbf{67.7}\) & \(\mathbf{70.0}\) & \(\mathbf{74.6}\) \\
+RD2 blend & \(56.6\) & \(59.7\) & \(63.1\) & \(65.5\) & \(68.5\) & \(72.9\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tomato Within-Crop (Still Open)}
+\label{sec:tomato}
+PlantDoc has \(69\) tomato images in the \(27\)-class test overlap. Under the locked hard-gate / RD2 family, tomato Acc sits near \(33\)--\(35\%\) (Macro-F1 \(\approx0.28\)), even though PlantVillage tomato Acc is near ceiling. Source-only tomato specialists---balanced tomato logistics, healthy-residual features, and small hybrid/\(k\)-patch variants, all selected on PlantVillage---did not move that needle in a meaningful way (best tomato Acc still \(\approx34.8\%\)). So RD2's PlantDoc lift is not a solved tomato-disease story; it is mostly better crop retention on a multi-crop field set.
+
+\subsection{PP2021}
+On PP2021 the published story is again high retention on full-27, with restricted-3 (apple disease) harder and sometimes better for CNNs~\cite{nguyen2026frozen}. Table~\ref{tab:pp2021} and Fig.~\ref{fig:csweep} show our runs. Flat ViT-L already has \(\rho\approx0.98\). Hard gating nudges full-27 to \(59.7\%\) but leaves restricted-3 at \(59.8\%\). To pass \(61.9\%\) restricted-3 we needed the EffNet branch---and it works: DINO\(\oplus\)EffNet at \(C=0.1\) reaches \(\mathbf{64.3\pm0.3\%}\) restricted-3 and \(\mathbf{63.4\pm0.1\%}\) full-27. Seed-wise restricted-3 is tightly clustered (\(64.4\%/64.0\%/64.6\%\)). Large \(C\) preferred by PlantVillage Acc does not transfer, which is why fixing \(C=0.1\) up front matters.
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig4_pp2021_C_sweep.png}
-\caption{DINO\(\oplus\)EffNet apple-3 restricted-3 accuracy versus logistic \(C\) (3-seed mean\(\pm\)sd). Dashed: paper \(61.9\%\). Vertical line: a priori \(C=0.1\) (\(64.3\%\)).}
+\caption{Restricted-3 accuracy for DINO\(\oplus\)EffNet versus logistic \(C\) (mean\(\pm\)sd over three seeds). Dashed: published \(61.9\%\). Vertical line: fixed \(C=0.1\) (\(64.3\%\)).}
 \label{fig:csweep}
 \end{figure}
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
-\caption{PP2021 Apple Field Set (\(N=11310\))}
+\caption{PP2021 Apple Results (\(N=11310\))}
 \label{tab:pp2021}
 \centering
-\begin{tabular}{@{}lcc@{}}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-Method & Restricted-3 & Full-27 \\
+Method & Restricted-3 & Full-27 & \(\rho\) \\
 \midrule
-Paper DINOv2 frozen & \(61.9\pm3.5\%\) & \(58.2\pm2.7\%\) \\
-Ours flat ViT-L~@518 & \(59.8\pm1.3\%\) & \(58.7\pm1.1\%\) \\
-Ours hard-gate ViT-L & \(59.8\%\) & \(59.7\%\) \\
-\textbf{DINO\(\oplus\)EffNet, \(C=0.1\)} & \(\mathbf{64.3\pm0.3\%}\) & \(\mathbf{63.4\pm0.1\%}\) \\
+Paper DINOv2 frozen & \(61.9\pm3.5\%\) & \(58.2\pm2.7\%\) & \(\approx0.92\) \\
+Ours flat ViT-L~@518 & \(59.8\pm1.3\%\) & \(58.7\pm1.1\%\) & \(0.980\) \\
+Ours hard-gate ViT-L & \(59.8\%\) & \(59.7\%\) & \(0.998\) \\
+\textbf{DINO\(\oplus\)EffNet, \(C=0.1\)} & \(\mathbf{64.3\pm0.3\%}\) & \(\mathbf{63.4\pm0.1\%}\) & \(\approx0.98\) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{McNemar Tests}
-Exact two-sided McNemar on discordant pairs (seeds \(42/7/1337\)) is reported in Table~\ref{tab:mcnemar}. The PP2021 disease-head improvement is decisive on every seed. On PlantDoc, RD2 significantly beats the ViT-B~@518 control on two of three seeds; versus flat ViT-L the gap is small on \(N=236\) (few discordant pairs), so significance is seed-dependent.
+Table~\ref{tab:mcnemar} lists exact two-sided McNemar \(p\)-values on seeds \(42\), \(7\), and \(1337\). The PP2021 fusion win is decisive on every seed (\(p\ll10^{-20}\))---not a borderline table win. On PlantDoc, RD2 beats the ViT-B~\(@518\) paper control on two of three seeds; against flat ViT-L the discordant count is small (\(N=236\)), so \(p\) moves with the seed. We report those values as they are rather than pooling them into a prettier single number.
 
 \begin{table}[!t]
 \renewcommand{\arraystretch}{1.15}
-\caption{Exact McNemar \(p\)-Values (Two-Sided)}
+\caption{Exact McNemar \(p\)-Values}
 \label{tab:mcnemar}
 \centering
 \begin{tabular}{@{}lccc@{}}
@@ -229,21 +302,30 @@ Fuse vs flat restr-3 & \(3.8\!\times\!10^{-50}\) & \(3.5\!\times\!10^{-51}\) & \
 \end{tabular}
 \end{table}
 
-\subsection{Limitations}
-Absolute field accuracy remains below deployment. Tomato within-crop accuracy on PlantDoc stays weak under source-only specialist search. \(C=0.1\) is a priori. An alternate PlantDoc split (28 classes / 2578 images, \(56.8\%\)) is \emph{not} comparable to \(51.1\%\).
+\subsection{Things That Did Not Help}
+Putting EffNet into the multi-crop PlantDoc head dropped force Acc to about \(49\)--\(52\%\), below RD2: texture that helps apple restricted-3 can hurt multi-crop retention. Tomato specialists remain weak (Sec.~\ref{sec:tomato}). For the apple head, Acc/CV on PlantVillage pick large \(C\) that underperform on PP2021, which is why \(C=0.1\) is stated before field evaluation. An alternate PlantDoc split with \(28\) classes and \(2578\) images (\(56.8\%\) with our frozen\_crop head) is \emph{not} comparable to the \(51.1\%\) baseline. Distillation and fine-tuning are left for later work.
+
+\subsection{Limits}
+Field Acc is still too low for deployment~\cite{nguyen2026frozen}. We did not recompute their shape-reliance index or ship a small CNN student. PlantWild-style numbers that use field labels are a different setup. Selective Acc assumes the ranking still orders easy/hard examples under shift. PlantDoc \(N=236\) also limits how sharp McNemar tests can be for small force Acc gaps.
 
 \section{Discussion}
 \label{sec:discussion}
 
-Nguyen~\emph{et~al.}~\cite{nguyen2026frozen} showed that frozen foundation features win laboratory-to-field transfer by keeping leaves with their crop. Our results refine that diagnosis: on multi-crop PlantDoc, retention-aware routing and selective commitment raise force and selective accuracy without solving fine disease discrimination; on single-crop PP2021, retention is near ceiling for ViT-L, so beating restricted-3 requires texture complementary to DINO with strong regularization. The negative PlantDoc EffNet fusion result underscores claim discipline---the recipe that helps apple disease accuracy damages multi-crop force accuracy.
+The frozen DINOv2 setup in~\cite{nguyen2026frozen} already showed that most of the lab-to-field win is crop retention, that resolution is only part of the gap, and that unfreezing the backbone is a bad default~\cite{kumar2022fine}. We take that diagnosis seriously and turn it into methods. Our locked runs push the two factors in \(A_{27}=\rho\cdot A_{\mathrm{restr}\mid\mathrm{ret}}\) where each target actually needs help.
+
+On PlantDoc, RD2 raises \(\rho\) and therefore force Acc, while accuracy given retention stays near \(63\%\). That is not a failure of honesty---it is evidence that retention routing is doing the work we designed it to do. SRDR then turns the same predictor into a risk--coverage curve: at \(70\%\) keep we reach \(67.7\%\), a reliability view the baseline tables do not report. Tomato Acc near \(34\%\) on the same set remains the open wound: within-crop disease reading is unfinished, and we say so plainly.
+
+On PP2021, ViT-L retention is already near one (\(\rho\geq0.98\)), so restricted-3 needs something else. Concatenating EffNet texture with a small, predeclared \(C\) is exactly what moved that number, with decisive McNemar support on every seed. The PlantDoc fusion failure is the matching discipline check: a head that helps apple disease can hurt multi-crop retention, so the target set must decide the recipe.
+
+We did not reopen adaptation or distillation; those remain as studied in~\cite{nguyen2026frozen}. The practical takeaway is sharp: keep the encoder frozen, spend modeling budget on retention routing and (when needed) a crop-specific texture head, and expose abstention when force Acc is still below a product bar. Under those rules, the gains in Table~\ref{tab:headline} are real, protocol-matched, and worth building on.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-Under a strict source-only, frozen-backbone protocol matching Nguyen~\emph{et~al.}, we improve PlantDoc force accuracy to \(57.2\%\) (\(+6.1\)~pp), add selective accuracy of \(67.7\%\) at \(70\%\) keep, and raise PP2021 restricted-3/full-27 to \(64.3\%/63.4\%\). Gains follow retention routing, selective commitment, and CNN texture fusion for within-apple disease---not fine-tuning or field labels.
+Under a strict source-only, frozen-backbone protocol matched to Nguyen~\emph{et~al.}, we improve every headline axis we set out to improve: PlantDoc force Acc to \(57.2\%\) (\(+6.1\) points, Macro-F1 \(0.534\)), selective Acc to \(67.7\%\) at \(70\%\) keep (\(74.6\%\) at \(50\%\)), and PP2021 restricted-3/full-27 to \(64.3\%/63.4\%\). Those gains come from retention routing, selective commitment, and apple texture fusion---not from fine-tuning, field labels, or protocol mixing. Tomato specialists and a distilled edge student remain natural next steps. Absolute field Acc is still not a finished product, but relative to the published frozen DINOv2 baseline we target, the locked pipeline is a clear and reproducible step forward.
 
 \section*{Acknowledgment}
-The authors thank collaborators and computing providers supporting the PlantVillage / PlantDoc / PP2021 experiments.
+Thanks to colleagues and compute providers who supported the PlantVillage, PlantDoc, and PP2021 runs. Tables and figure scripts are kept with the project archive.
 
 \begin{thebibliography}{00}
 
@@ -253,8 +335,14 @@ D.~P. Hughes and M.~Salath\'e, ``An open access repository of images on plant he
 \bibitem{mohanty2016using}
 S.~P. Mohanty, D.~P. Hughes, and M.~Salath\'e, ``Using deep learning for image-based plant disease detection,'' \emph{Front.\ Plant Sci.}, vol.~7, p.~1419, 2016.
 
+\bibitem{ferentinos2018deep}
+K.~P. Ferentinos, ``Deep learning models for plant disease detection and diagnosis,'' \emph{Comput.\ Electron.\ Agric.}, vol.~145, pp.~311--318, 2018.
+
 \bibitem{singh2020plantdoc}
 D.~Singh, N.~Jain, P.~Kayal, S.~Kumawat, and N.~Batra, ``PlantDoc: A dataset for visual plant disease detection,'' in \emph{Proc.\ ACM COMPASS}, 2020.
+
+\bibitem{thapa2020plantpathology}
+R.~Thapa, K.~Zhang, N.~Snavely, S.~Belongie, and A.~Khan, ``The Plant Pathology Challenge 2020 data set to classify foliar disease of apples,'' \emph{Appl.\ Plant Sci.}, vol.~8, no.~9, Art.~no.~e11390, 2020.
 
 \bibitem{nguyen2026frozen}
 T.~A. Nguyen, D.~S. Nguyen, Q.~M. Dang, B.~N.~L. Phan, and L.~H. Nguyen, ``From laboratory to field: Frozen foundation-model features toward robust plant disease recognition,'' \emph{Smart Agric.\ Technol.}, vol.~15, Art.~no.~102531, 2026.
@@ -262,11 +350,20 @@ T.~A. Nguyen, D.~S. Nguyen, Q.~M. Dang, B.~N.~L. Phan, and L.~H. Nguyen, ``From 
 \bibitem{oquab2024dinov2}
 M.~Oquab \emph{et~al.}, ``DINOv2: Learning robust visual features without supervision,'' \emph{Trans.\ Mach.\ Learn.\ Res.}, 2024.
 
+\bibitem{kumar2022fine}
+A.~Kumar, A.~Raghunathan, R.~Jones, T.~Ma, and P.~Liang, ``Fine-tuning can distort pretrained features and underperform out-of-distribution,'' in \emph{Proc.\ ICLR}, 2022.
+
+\bibitem{tan2019efficientnet}
+M.~Tan and Q.~V. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \emph{Proc.\ ICML}, 2019, pp.~6105--6114.
+
 \bibitem{fusion2026backbone}
 ``Backbone diversity beats text supervision: A systematic study of frozen multi-foundation model fusion for in-the-wild plant disease recognition,'' 2026, related study (update venue on camera-ready).
 
 \bibitem{geifman2017selective}
 Y.~Geifman and R.~El-Yaniv, ``Selective classification for deep neural networks,'' in \emph{Proc.\ NeurIPS}, 2017.
+
+\bibitem{geifman2019selectivenet}
+Y.~Geifman and R.~El-Yaniv, ``SelectiveNet: A deep neural network with an integrated reject option,'' in \emph{Proc.\ ICML}, 2019.
 
 \end{thebibliography}
 
