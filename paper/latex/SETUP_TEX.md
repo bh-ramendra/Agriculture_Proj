@@ -61,9 +61,9 @@ tlmgr install elsarticle
 # MikTeX: install on first compile prompt
 ```
 
-## Layout mirrors Nguyen SAT 2026
+## Layout: IEEE journal (`IEEEtran`)
 
-- Elsevier `elsarticle` preprint class (same family as *Smart Agricultural Technology*)
-- frontmatter abstract + keywords
-- numbered sections: Intro → Related → Methods → Results → Discussion → Conclusion
-- CRediT / competing interest / data availability blocks
+- Based on Michael Shell `bare_jrnl.tex` / `IEEEtran.cls` journal mode
+- `\IEEEPARstart`, `IEEEkeywords`, numbered sections, biography
+- Previous Elsevier `elsarticle` draft kept as `main_elsarticle_backup.tex`
+- Content still compares against Nguyen et al. (SAT 2026) under the same source-only protocol

@@ -13,7 +13,7 @@ This README covers the full history: protocols, methods tried, and **locked veri
 One-page snapshot: [`Code/results/LOCKED_RESULTS.md`](Code/results/LOCKED_RESULTS.md).  
 Claim wording: [`Code/results/CLAIM_PACKAGING.md`](Code/results/CLAIM_PACKAGING.md).  
 Paper draft (full): [`paper/DRAFT_FULL.md`](paper/DRAFT_FULL.md) ·  
-**LaTeX (Elsevier / Nguyen SAT style):** [`paper/latex/main.tex`](paper/latex/main.tex) → PDF [`paper/latex/main.pdf`](paper/latex/main.pdf).  
+**LaTeX (IEEEtran journal / `bare_jrnl` style):** [`paper/latex/main.tex`](paper/latex/main.tex) → [`paper/latex/main.pdf`](paper/latex/main.pdf).  
 Compile: `cd paper/latex && ./build.sh` · live: `./watch.sh` · setup: [`paper/latex/SETUP_TEX.md`](paper/latex/SETUP_TEX.md).
 
 ---
