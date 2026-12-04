@@ -1,8 +1,10 @@
-# Draft: Methods & Results (vs Nguyen et al., SAT 2026)
+# Draft outline: Methods & Results (vs Nguyen et al., SAT 2026)
 
-**Working title (suggested):** Retention-aware routing and texture fusion for source-only lab→field plant disease recognition  
+**Full prose draft:** [`DRAFT_FULL.md`](DRAFT_FULL.md) (Intro → Conclusion, figures embedded).
 
-**Status:** draft v1 from locked experiments (Dec 2026). Numbers must match `Code/results/LOCKED_RESULTS.md` and `CLAIM_PACKAGING.md`.
+**Working title:** Retention-aware routing and texture fusion for source-only lab→field plant disease recognition  
+
+**Status:** outline synced to locked experiments (Dec 2026). Numbers must match `Code/results/LOCKED_RESULTS.md` and `CLAIM_PACKAGING.md`.
 
 ---
 
