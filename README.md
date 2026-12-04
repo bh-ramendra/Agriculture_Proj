@@ -11,7 +11,8 @@ Repository: [https://github.com/bh-ramendra/Agriculture_Proj](https://github.com
 
 This README covers the full history: protocols, methods tried, and **locked verified numbers** (Dec 2026).  
 One-page snapshot: [`Code/results/LOCKED_RESULTS.md`](Code/results/LOCKED_RESULTS.md).  
-Claim wording: [`Code/results/CLAIM_PACKAGING.md`](Code/results/CLAIM_PACKAGING.md).
+Claim wording: [`Code/results/CLAIM_PACKAGING.md`](Code/results/CLAIM_PACKAGING.md).  
+Paper draft + figures: [`paper/DRAFT_METHODS_RESULTS.md`](paper/DRAFT_METHODS_RESULTS.md) (run `Code/scripts/paper_stats_and_figures.py` for McNemar + PDFs).
 
 ---
 

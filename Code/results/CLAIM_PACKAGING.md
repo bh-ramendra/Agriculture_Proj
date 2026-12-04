@@ -37,7 +37,7 @@ Under Nguyen’s lab→field protocol, a frozen ViT-L/14 @518 probe with retenti
 | DINOv3 under same source-only protocol | Literature: backbone diversity helps PlantWild; PlantDoc high variance | +1–3 pp force? |
 | Patch / lesion pooling | Lesion-aware papers; our tomato salient failed under PV selection | Uncertain |
 | Tomato specialist revisit | Still open; prior PV-selected heads failed | Hard |
-| McNemar + figures | Strengthens write-up, not Acc | — |
+| McNemar + figures | **Done** — see `paper/` | — |
 | MobileViT disease branch | Paper restr-3 up to ~67% | +1–3 pp restr-3 ceiling |
 
 ## Negative check (Dec 2026) — stop criterion
